@@ -1,0 +1,8 @@
+LIBRARY AIMToday.dll
+EXPORTS
+    AIMToday_createWindow     @1
+    AIMToday_destroyWindow    @2
+    AIMToday_init             @3
+    AIMToday_navigateWindowTo @4
+    AIMToday_showWindow       @5
+    AIMToday_uninit           @6

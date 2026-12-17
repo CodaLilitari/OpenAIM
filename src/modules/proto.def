@@ -1,0 +1,14 @@
+LIBRARY proto.ocm
+EXPORTS
+    OCMClose               @1
+    OCMOpen                @2
+    ProtoGetHashedPassWord @3
+    ProtoGetSession        @4
+    ProtoGetUserScreenName @5
+    ProtoIsSessionOnline   @6
+    ProtoReqSignoff        @7
+    ProtoReqSignon         @8
+    ProtoUser2NickWInfo    @9
+    ProtoUserInfo2NickInfo @10
+    SetHookInstance        @11
+    UnsetHookInstance      @12

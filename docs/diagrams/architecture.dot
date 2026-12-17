@@ -1,0 +1,109 @@
+digraph OpenAimArchitecture {
+    graph [
+        rankdir=TB,
+        bgcolor="#F7FAFD",
+        fontname="DejaVu Sans",
+        fontsize=13,
+        fontcolor="#13294B",
+        pad=0.35,
+        nodesep=0.30,
+        ranksep=0.48,
+        splines=ortho,
+        label="OpenAIM — AOL Instant Messenger 5.9.3861 Clean-Room Decompilation & OSCAR Modernization\n16 Standalone Win32 Binaries (aim.exe + 15 DLLs/OCMs, 69/69 Exact Export Parity) | open-oscar-server & ICQ UIN Ready",
+        labelloc=t
+    ];
+
+    node [
+        shape=box,
+        style="rounded,filled",
+        fontname="DejaVu Sans",
+        fontsize=9.5,
+        margin="0.14,0.08",
+        penwidth=1.3
+    ];
+
+    edge [
+        color="#3D648F",
+        penwidth=1.2,
+        arrowsize=0.75
+    ];
+
+    subgraph cluster_ui {
+        label="Layer 1: Win32 Microkernel & Classic Ad-Free UI";
+        style="rounded,filled";
+        fillcolor="#FFF8E6";
+        color="#C48A1A";
+        fontcolor="#6B4806";
+
+        aim [label="aim.exe (Interactive Win32)\nBuddy List, Instant Message, Chat Room\nSign On (Custom OSCAR Host:Port)", fillcolor="#FFE8A3", color="#B7791F"];
+        aimtoday [label="AIMToday.dll (6/6)\nAd-Free Replacement", fillcolor="#FFFFFF", color="#C48A1A"];
+        aimapi [label="aimapi.dll (9/9)\nCreateAimApiObject\nSPAD / Shell COM", fillcolor="#FFFFFF", color="#C48A1A"];
+        idlemon [label="idlemon.dll (7/7 — 100% Exact)\nWH_KEYBOARD / WH_MOUSE\nIdleTimeSinceLastInput", fillcolor="#DDF4E8", color="#2F855A"];
+        chksign [label="chksign.dll (1/1)\nVerifySignature", fillcolor="#FFFFFF", color="#C48A1A"];
+        { rank=same; aimtoday; aimapi; idlemon; chksign; }
+    }
+
+    subgraph cluster_ocm {
+        label="Layer 2: OCM (OSCAR Client Module) Plugin Bus (@1 OCMClose / @2 OCMOpen)";
+        style="rounded,filled";
+        fillcolor="#EBF3FC";
+        color="#3B6FA8";
+        fontcolor="#133A68";
+
+        oscmain [label="oscmain.ocm (2/2)\nOCM Bus Dispatcher", fillcolor="#FFFFFF", color="#3B6FA8"];
+        proto [label="proto.ocm (12/12)\nProtoGetHashedPassWord\nProtoReqSignon / ProtoGetSession", fillcolor="#D0E4FA", color="#2B6CB0"];
+        admin [label="Admin.ocm (2/2)\nAccount Admin Plugin", fillcolor="#FFFFFF", color="#3B6FA8"];
+        stats [label="stats.ocm (2/2)\nTelemetry / Stats Shim", fillcolor="#FFFFFF", color="#3B6FA8"];
+        { rank=same; oscmain; proto; admin; stats; }
+    }
+
+    subgraph cluster_cool {
+        label="Layer 3: COOL COM Stack (C:\\work\\cool-369) & AimCoreSvcs";
+        style="rounded,filled";
+        fillcolor="#F2F0FC";
+        color="#6B5BB6";
+        fontcolor="#342670";
+
+        coolbucky [label="CoolBucky.DLL (4/4)\nBUCP MD5 Auth\nSalt @ 0x401542D8", fillcolor="#E6E1FA", color="#553C9A"];
+        coolbos [label="CoolBos.DLL (4/4)\nBOS Session\n@AOL Feedbag 1.1", fillcolor="#E6E1FA", color="#553C9A"];
+        coolpeer [label="CoolPeer.DLL (4/4)\nRendezvous Direct IM\n& File Transfer", fillcolor="#E6E1FA", color="#553C9A"];
+        coolnet [label="CoolSocket / CoolHttp\nCoolSos (4/4 each)\nTransport & SOS COM", fillcolor="#FFFFFF", color="#553C9A"];
+        coresvcs [label="AimCoreSvcs.DLL (4/4)\nTAimBartManager\nTAimSmileySetManager", fillcolor="#E6E1FA", color="#553C9A"];
+        { rank=same; coolbucky; coolbos; coolpeer; coolnet; coresvcs; }
+    }
+
+    subgraph cluster_wire {
+        label="Layer 4: Portable C++17 OSCAR Protocol Core (libopenaim_oscar + openaim_cli)";
+        labelloc=b;
+        style="rounded,filled";
+        fillcolor="#E8F7F2";
+        color="#1F8A70";
+        fontcolor="#0E4D3E";
+
+        wire [label="FLAP (0x2A) + SNAC (10B) + TLV Codec | BUCP MD5 (0x0017) & Legacy ROAST XOR (AIM 2.x / ICQ UIN)\nBOS (0x0001) | Locate (0x0002) | Buddy (0x0003) | ICBM (0x0004) | Chat (0x000E) | BART (0x0010) | SSI Feedbag (0x0013)", fillcolor="#C9EFE3", color="#1F8A70"];
+    }
+
+    aim -> aimtoday;
+    aim -> aimapi;
+    aim -> idlemon;
+    aim -> chksign;
+
+    aimtoday -> oscmain [style=invis];
+    aimapi -> proto;
+    idlemon -> admin [style=invis];
+    chksign -> stats [style=invis];
+
+    oscmain -> coolbucky [style=invis];
+    proto -> coolbucky;
+    proto -> coolbos;
+    proto -> coolpeer;
+    proto -> coresvcs;
+    admin -> coolnet [style=invis];
+    stats -> coresvcs [style=invis];
+
+    coolbucky -> wire;
+    coolbos -> wire;
+    coolpeer -> wire;
+    coolnet -> wire;
+    coresvcs -> wire;
+}

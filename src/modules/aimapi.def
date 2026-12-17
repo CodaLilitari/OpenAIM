@@ -1,0 +1,11 @@
+LIBRARY aimapi.dll
+EXPORTS
+    HideIcons           @5
+    ShowIcons           @6
+    Reinstall           @7
+    RegisterWithSPAD    @8
+    CreateAimApiObject  @9
+    DllCanUnloadNow     @10
+    DllGetClassObject   @11
+    DllRegisterServer   @12
+    DllUnregisterServer @13

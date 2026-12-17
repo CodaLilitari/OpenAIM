@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++-mingw-w64-i686
+
+      - name: Build and run host unit + live OSCAR TCP integration tests
+        run: |
+          cmake -S . -B build-host -GNinja
+          cmake --build build-host
+          ctest --test-dir build-host --output-on-failure
+
+      - name: Cross-compile all Win32 x86 OpenAIM binaries (aim.exe + 15 DLLs/OCMs)
+        run: |
+          cmake -S . -B build-win32 -GNinja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake
+          cmake --build build-win32
+          ls -lh build-win32/*.exe build-win32/*.dll build-win32/*.ocm
