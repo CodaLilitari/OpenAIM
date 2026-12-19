@@ -2,6 +2,7 @@
 #define NOMINMAX
 #include "art.h"
 #include "desktop.h"
+#include "buddy_files.h"
 #include "art_setup.h"
 #include <commctrl.h>
 #include <richedit.h>
@@ -15,13 +16,6 @@
 
 namespace {
 using namespace classic;
-
-struct Contact {
-    std::string name, group;
-    bool online = true;
-    bool away = false;
-    std::string mobile{};
-};
 
 struct Ui {
     Desktop *data = nullptr;
@@ -468,15 +462,18 @@ void BuddyAction(HWND hwnd, int command) {
 HMENU BuddyMenu() {
     HMENU bar = CreateMenu();
     auto aim = Submenu(bar, "&My AIM");
-    AppendMenuA(aim, MF_STRING, Im, "New &Instant Message...");
     AppendMenuA(aim, MF_STRING, Away, "Set &Away");
+    AppendMenuA(aim, MF_STRING, Setup, "Setup &Buddy List...\tAlt+S");
     AppendMenuA(aim, MF_SEPARATOR, 0, nullptr);
-    AppendMenuA(aim, MF_STRING, SignOff, "Sign &Off");
+    AppendMenuA(aim, MF_STRING, LoadList, "&Load Buddy List...");
+    AppendMenuA(aim, MF_STRING, SaveList, "&Save Buddy List...");
+    AppendMenuA(aim, MF_SEPARATOR, 0, nullptr);
+    AppendMenuA(aim, MF_STRING, SignOff, "S&ign Off");
     AppendMenuA(aim, MF_STRING, Quit, "E&xit");
     auto people = Submenu(bar, "&People");
+    AppendMenuA(people, MF_STRING, Info, "Get Buddy Inf&o...\tAlt+O");
+    AppendMenuA(people, MF_STRING, Im, "Send &Instant Message...\tAlt+I");
     AppendMenuA(people, MF_STRING, Chat, "Join &Chat Room...");
-    AppendMenuA(people, MF_STRING, Info, "Get Buddy &Info...");
-    AppendMenuA(people, MF_STRING, Setup, "&List Setup");
     AppendMenuA(people, MF_STRING, Add, "&Add Buddy...");
     auto help = Submenu(bar, "&Help");
     AppendMenuA(help, MF_STRING, Artwork, "Art&work...");
@@ -618,6 +615,13 @@ LRESULT CALLBACK BuddyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 case Chat:
                     MessageWindow("RetroAIM", true);
                     return 0;
+                case SaveList:
+                case LoadList: {
+                    const bool saving = LOWORD(wp) == SaveList;
+                    if (BuddyFileDialog(hwnd, saving, ui.groups, ui.contacts) && !saving) Populate(hwnd);
+                    SetFocus(GetDlgItem(hwnd, Roster));
+                    return 0;
+                }
                 case SignOff:
                     ShowSignOn();
                     return 0;
@@ -1038,6 +1042,15 @@ bool Key(MSG &msg) {
         return true;
     }
     if (window == ui.buddy) {
+        // English menu 103 identifies these shortcuts for the buddy window.
+        if (msg.message == WM_SYSKEYDOWN && (msg.lParam & (1L << 29)) &&
+            !(GetKeyState(VK_CONTROL) & 0x8000)) {
+            int command = msg.wParam == 'S' ? Setup : msg.wParam == 'O' ? Info : msg.wParam == 'I' ? Im : 0;
+            if (command) {
+                SendMessageA(window, WM_COMMAND, command, 0);
+                return true;
+            }
+        }
         HWND tree = GetDlgItem(window, Roster);
         if (msg.hwnd == tree && msg.message == WM_KEYDOWN && msg.wParam == VK_RETURN) {
             if (Selected() >= 0)

@@ -13,7 +13,7 @@ BEGIN
     COMBOBOX 227, 68, 31, 84, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     LTEXT "&Screen names to add", -1, 8, 49, 142, 9
     EDITTEXT 498, 8, 59, 145, 95, ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL | WS_VSCROLL
-    LTEXT "Enter one name per line. Your changes stay in this local list until you exit.", 721, 9, 160, 145, 30
+    LTEXT "Enter one name per line. Use Save Buddy List to keep your changes.", 721, 9, 160, 145, 30
     DEFPUSHBUTTON "&OK", IDOK, 9, 194, 36, 14
     PUSHBUTTON "Cancel", IDCANCEL, 52, 194, 41, 14
     PUSHBUTTON "&New Group...", 551, 100, 194, 54, 14
@@ -44,4 +44,43 @@ BEGIN
     EDITTEXT 1702, 5, 135, 190, 14, ES_AUTOHSCROLL
     DEFPUSHBUTTON "&OK", IDOK, 41, 158, 50, 14
     PUSHBUTTON "Cancel", IDCANCEL, 107, 158, 50, 14
+END
+
+// Layout of the two local configuration dialogs follows templates 134/135.
+// The path field allows direct entry as well as the standard Windows picker.
+134 DIALOGEX 0, 0, 243, 169
+STYLE DS_MODALFRAME | DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Save Buddy List"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    DEFPUSHBUTTON "&Save", IDOK, 187, 6, 50, 14
+    PUSHBUTTON "Cancel", IDCANCEL, 187, 23, 50, 14
+    LTEXT "Save your groups and screen names as a local OpenAIM text file. Mobile contacts and aliases are excluded.", -1, 9, 7, 165, 37
+    LTEXT "Choose what to save", -1, 9, 49, 161, 12
+    GROUPBOX "", 358, 9, 60, 161, 42
+    AUTOCHECKBOX "Group names", 731, 16, 70, 143, 11, WS_DISABLED
+    AUTOCHECKBOX "&Buddy screen names", 732, 16, 85, 143, 11
+    LTEXT "&New local file", -1, 9, 109, 161, 10
+    EDITTEXT 733, 9, 121, 161, 14, ES_AUTOHSCROLL
+    PUSHBUTTON "Bro&wse...", 734, 187, 121, 50, 14
+    LTEXT "Use a new file name. The list will be readable as plain text.", 735, 9, 141, 228, 24, SS_NOPREFIX
+END
+
+135 DIALOGEX 0, 0, 243, 185
+STYLE DS_MODALFRAME | DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Load Buddy List"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    DEFPUSHBUTTON "&Load", IDOK, 187, 6, 50, 14
+    PUSHBUTTON "Cancel", IDCANCEL, 187, 23, 50, 14
+    LTEXT "Open an OpenAIM text file to add its groups and screen names to this list. Existing buddies stay in their groups.", -1, 9, 7, 165, 37
+    LTEXT "Choose what to load", -1, 9, 49, 161, 12
+    GROUPBOX "", 358, 9, 60, 161, 42
+    AUTOCHECKBOX "Group names", 731, 16, 70, 143, 11, WS_DISABLED
+    AUTOCHECKBOX "&Buddy screen names", 732, 16, 85, 143, 11
+    LTEXT "&Local file", -1, 9, 109, 161, 10
+    EDITTEXT 733, 9, 121, 161, 14, ES_AUTOHSCROLL
+    PUSHBUTTON "Bro&wse...", 734, 187, 121, 50, 14
+    LTEXT "OpenAIM files only. Mobile contacts stay in this session.", 735, 9, 141, 228, 24, SS_NOPREFIX
+    AUTOCHECKBOX "&Replace the current non-mobile list", 359, 9, 169, 220, 11
 END

@@ -31,6 +31,25 @@ bool Has(HWND window, const char *part) {
     return std::strstr(text, part) != nullptr;
 }
 
+bool MakeGroup(HWND main, const char *name) {
+    PostMessageA(main, WM_COMMAND, AddGroup, 0);
+    auto group = Find("#32770", "New Group");
+    if (!group) return false;
+    SendDlgItemMessageA(group, 370, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(name));
+    SendMessageA(group, WM_COMMAND, IDOK, 0);
+    return true;
+}
+
+bool AddTestMobile(HWND main) {
+    PostMessageA(main, WM_COMMAND, Mobile, 0);
+    auto phone = Find("#32770", "Specify Mobile Number");
+    if (!phone) return false;
+    SendDlgItemMessageA(phone, 1693, WM_SETTEXT, 0, reinterpret_cast<LPARAM>("2025550142"));
+    SendDlgItemMessageA(phone, 1702, WM_SETTEXT, 0, reinterpret_cast<LPARAM>("Home"));
+    SendMessageA(phone, WM_COMMAND, IDOK, 0);
+    return true;
+}
+
 bool CheckRoster(HWND main, HWND tree) {
     SendMessageA(main, WM_COMMAND, Setup, 0);
     auto rows = TreeView_GetCount(tree);
@@ -46,12 +65,7 @@ bool CheckRoster(HWND main, HWND tree) {
     SendMessageA(add, WM_COMMAND, IDCANCEL, 0);
     if (TreeView_GetCount(tree) != rows) return false;
 
-    PostMessageA(main, WM_COMMAND, AddGroup, 0);
-    group = Find("#32770", "New Group");
-    if (!group) return false;
-    SendDlgItemMessageA(group, 370, WM_SETTEXT, 0, reinterpret_cast<LPARAM>("Friends"));
-    SendMessageA(group, WM_COMMAND, IDOK, 0);
-    if (TreeView_GetCount(tree) != rows + 1) return false;
+    if (!MakeGroup(main, "Friends") || TreeView_GetCount(tree) != rows + 1) return false;
 
     PostMessageA(main, WM_COMMAND, Add, 0);
     add = Find("#32770", "Add Buddies");
@@ -63,18 +77,183 @@ bool CheckRoster(HWND main, HWND tree) {
     SendMessageA(add, WM_COMMAND, IDOK, 0);
     if (TreeView_GetCount(tree) != rows + 3) return false;
 
-    PostMessageA(main, WM_COMMAND, Mobile, 0);
-    auto phone = Find("#32770", "Specify Mobile Number");
-    if (!phone) return false;
-    SendDlgItemMessageA(phone, 1693, WM_SETTEXT, 0, reinterpret_cast<LPARAM>("2025550142"));
-    SendDlgItemMessageA(phone, 1702, WM_SETTEXT, 0, reinterpret_cast<LPARAM>("Home"));
-    SendMessageA(phone, WM_COMMAND, IDOK, 0);
-    if (TreeView_GetCount(tree) != rows + 4) return false;
+    if (!AddTestMobile(main) || TreeView_GetCount(tree) != rows + 4) return false;
     auto selected = TreeView_GetSelection(tree);
     auto parent = TreeView_GetParent(tree, selected);
     if (!parent || TreeView_GetNextSibling(tree, parent)) return false;
     SendMessageA(main, WM_COMMAND, ReturnToList, 0);
     return !IsWindowVisible(GetDlgItem(main, Add)) && IsWindowVisible(GetDlgItem(main, Im));
+}
+
+bool Launch() {
+    STARTUPINFOA info{};
+    info.cb = sizeof(info);
+    char cmd[] = "aim.exe --built-in";
+    return CreateProcessA(".\\aim.exe", cmd, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &info, &child);
+}
+
+enum class LoadMode { Merge, Groups, Replace };
+
+HWND LoadFileIntoList(HWND main, const std::wstring &file, LoadMode mode) {
+    PostMessageA(main, WM_COMMAND, LoadList, 0);
+    HWND dialog = Find("#32770", "Load Buddy List");
+    if (!dialog || IsDlgButtonChecked(dialog, 359) != BST_UNCHECKED) return nullptr;
+    if (mode != LoadMode::Merge) {
+        SendDlgItemMessageA(dialog, 359, BM_CLICK, 0, 0);
+        if (IsDlgButtonChecked(dialog, 359) != BST_CHECKED ||
+            !Has(GetDlgItem(dialog, 735), "discard"))
+            return nullptr;
+    }
+    if (mode == LoadMode::Groups) {
+        // Turning off buddy names must cancel even a previously selected replacement.
+        SendDlgItemMessageA(dialog, 732, BM_CLICK, 0, 0);
+        if (IsWindowEnabled(GetDlgItem(dialog, 359)) || IsDlgButtonChecked(dialog, 359) != BST_UNCHECKED ||
+            !Has(GetDlgItem(dialog, 735), "Only group names"))
+            return nullptr;
+    }
+    SendDlgItemMessageW(dialog, 733, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(file.c_str()));
+    SendMessageA(dialog, WM_COMMAND, IDOK, 0);
+    return dialog;
+}
+
+bool SendLine(HWND conversation, const char *text) {
+    SendDlgItemMessageA(conversation, Input, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(text));
+    SendMessageA(conversation, WM_COMMAND, Send, 0);
+    return Has(GetDlgItem(conversation, History), text);
+}
+
+bool CheckReplace(HWND main, HWND tree, const std::wstring &file) {
+    // Neither new group exists in the file. Only the group with a mobile entry should survive.
+    auto before = TreeView_GetCount(tree);
+    SendMessageA(main, WM_COMMAND, Setup, 0);
+    if (!MakeGroup(main, "Phones") || !AddTestMobile(main) || !MakeGroup(main, "Temporary"))
+        return false;
+    PostMessageA(main, WM_COMMAND, Add, 0);
+    auto add = Find("#32770", "Add Buddies");
+    if (!add) return false;
+    SendDlgItemMessageA(add, 498, WM_SETTEXT, 0, reinterpret_cast<LPARAM>("Frost"));
+    SendMessageA(add, WM_COMMAND, IDOK, 0);
+    SendMessageA(main, WM_COMMAND, ReturnToList, 0);
+    if (TreeView_GetCount(tree) != before + 4) return false;
+    // Walk top-level rows explicitly because a short window may scroll.
+    auto temporary = TreeView_GetRoot(tree);
+    for (int i = 0; i < 5 && temporary; ++i)
+        temporary = TreeView_GetNextSibling(tree, temporary);
+    if (!temporary || !TreeView_SelectItem(tree, TreeView_GetChild(tree, temporary))) return false;
+    SendMessageA(main, WM_COMMAND, Im, 0);
+    HWND im = Find("OpenAimImWindow", "Frost");
+    SendMessageA(main, WM_COMMAND, Chat, 0);
+    HWND room = Find("OpenAimChatRoom");
+    if (!im || !room || !SendLine(im, "before IM") || !SendLine(room, "before room")) return false;
+    if (!LoadFileIntoList(main, file, LoadMode::Replace) || TreeView_GetCount(tree) != before + 2)
+        return false;
+    if (!Has(im, "Frost") || !SendLine(im, "after IM") || !SendLine(room, "after room") ||
+        !Has(GetDlgItem(im, History), "before IM") || !Has(GetDlgItem(room, History), "before room") ||
+        Has(GetDlgItem(im, History), "after room") || Has(GetDlgItem(room, History), "after IM"))
+        return false;
+    SendMessageA(im, WM_CLOSE, 0, 0);
+    SendMessageA(room, WM_CLOSE, 0, 0);
+
+    // Confirm both the retained parent and its child, not just a matching total row count.
+    SendMessageA(main, WM_COMMAND, Setup, 0);
+    auto phones = TreeView_GetRoot(tree);
+    for (int i = 0; i < 3 && phones; ++i)
+        phones = TreeView_GetNextSibling(tree, phones);
+    if (!phones || !TreeView_SelectItem(tree, TreeView_GetChild(tree, phones))) return false;
+    PostMessageA(main, WM_COMMAND, Add, 0);
+    add = Find("#32770", "Add Buddies");
+    if (!add || !Has(GetDlgItem(add, 227), "Phones") ||
+        SendDlgItemMessageA(add, 227, CB_GETCOUNT, 0, 0) != 5)
+        return false;
+    SendMessageA(add, WM_COMMAND, IDCANCEL, 0);
+    SendMessageA(main, WM_COMMAND, Im, 0);
+    HWND mobile = Find("OpenAimImWindow", "Home");
+    if (!mobile) return false;
+    SendMessageA(mobile, WM_CLOSE, 0, 0);
+    SendMessageA(main, WM_COMMAND, ReturnToList, 0);
+    return true;
+}
+
+bool CheckFiles(HWND main) {
+    wchar_t temp[MAX_PATH]{};
+    DWORD len = GetTempPathW(MAX_PATH, temp);
+    if (!len || len >= MAX_PATH) return false;
+    std::wstring file = std::wstring(temp) + L"openaim-smoke-" + std::to_wstring(GetCurrentProcessId()) +
+                        L"-" + std::to_wstring(GetTickCount()) + L".txt";
+    if (file.size() >= MAX_PATH || GetFileAttributesW(file.c_str()) != INVALID_FILE_ATTRIBUTES)
+        return false;
+    auto save = [&](bool groupsOnly = false) {
+        PostMessageA(main, WM_COMMAND, SaveList, 0);
+        HWND dialog = Find("#32770", "Save Buddy List");
+        if (dialog) {
+            if (groupsOnly) SendDlgItemMessageA(dialog, 732, BM_CLICK, 0, 0);
+            SendDlgItemMessageW(dialog, 733, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(file.c_str()));
+            SendMessageA(dialog, WM_COMMAND, IDOK, 0);
+        }
+        return dialog;
+    };
+    std::string contents;
+    auto readExport = [&] {
+        HANDLE f = CreateFileW(file.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING,
+                               FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (f == INVALID_HANDLE_VALUE) return false;
+        char bytes[2048]{};
+        DWORD read = 0;
+        bool ok = ReadFile(f, bytes, sizeof(bytes), &read, nullptr) && read < sizeof(bytes);
+        CloseHandle(f);
+        contents.assign(bytes, read);
+        return ok && contents.find("Home") == std::string::npos &&
+               contents.find("2025550142") == std::string::npos;
+    };
+    auto groups = "OpenAIM Buddy List 1\t" + std::to_string(GetACP()) +
+                  "\r\nG\tBuddies\r\nG\tFamily\r\nG\tCo-Workers\r\nG\tFriends\r\nEnd\r\n";
+    if (!save(true) || !readExport() || contents != groups || !DeleteFileW(file.c_str())) return false;
+    if (!save() || !readExport() ||
+        contents.find("G\tFriends\r\nB\tRaven\r\nB\tRain") == std::string::npos)
+        return false;
+    HWND conflict = save();
+    if (!conflict || !Has(GetDlgItem(conflict, 735), "Existing files")) return false;
+    SendMessageA(conflict, WM_COMMAND, IDCANCEL, 0);
+
+    // Start a second client. Its default roster must not include the test user's edits.
+    SendMessageA(main, WM_CLOSE, 0, 0);
+    if (WaitForSingleObject(child.hProcess, 5000) != WAIT_OBJECT_0) return false;
+    CloseHandle(child.hThread);
+    CloseHandle(child.hProcess);
+    child = {};
+    if (!Launch()) return false;
+    HWND sign = Find("OpenAimSignOn");
+    if (!sign) return false;
+    SendDlgItemMessageA(sign, ScreenName, WM_SETTEXT, 0, reinterpret_cast<LPARAM>("LocalTest"));
+    SendMessageA(sign, WM_COMMAND, SignOn, 0);
+    main = Find("OpenAimBuddyList");
+    if (!main) return false;
+    auto tree = GetDlgItem(main, Roster);
+    auto initial = TreeView_GetCount(tree);
+    auto load = [&](LoadMode mode) { return LoadFileIntoList(main, file, mode); };
+    if (!load(LoadMode::Groups) || TreeView_GetCount(tree) != initial + 1) return false;
+    if (!load(LoadMode::Merge) || TreeView_GetCount(tree) != initial + 3) return false;
+    if (!load(LoadMode::Merge) || TreeView_GetCount(tree) != initial + 3) return false;
+    if (!CheckReplace(main, tree, file)) return false;
+    // The one new exported record should be the retained mobile-only group.
+    // This also rules out a stale Temporary group or Frost entry hidden by a matching row count.
+    auto expected = contents;
+    expected.insert(expected.find("G\tFriends\r\n"), "G\tPhones\r\n");
+    if (!DeleteFileW(file.c_str()) || !save() || !readExport() || contents != expected) return false;
+    HANDLE f = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, TRUNCATE_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    std::string broken = contents.substr(0, contents.size() - 5) + "G\tBadGroup\r\n";
+    DWORD written = 0;
+    bool ok = WriteFile(f, broken.data(), static_cast<DWORD>(broken.size()), &written, nullptr) &&
+              written == broken.size();
+    CloseHandle(f);
+    if (!ok) return false;
+    HWND rejected = load(LoadMode::Replace);
+    if (!rejected || !Has(GetDlgItem(rejected, 735), "complete") || TreeView_GetCount(tree) != initial + 5)
+        return false;
+    SendMessageA(rejected, WM_COMMAND, IDCANCEL, 0);
+    return DeleteFileW(file.c_str()) != FALSE;
 }
 
 bool Verify() {
@@ -100,6 +279,9 @@ bool Verify() {
     auto tree = GetDlgItem(main, Roster);
     CHECK(TreeView_GetCount(tree) >= 6);
     CHECK(CheckRoster(main, tree));
+    CHECK(CheckFiles(main));
+    main = Find("OpenAimBuddyList");
+    tree = GetDlgItem(main, Roster);
     auto group = TreeView_GetRoot(tree);
     auto first = TreeView_GetChild(tree, group);
     CHECK(first && TreeView_SelectItem(tree, first));
@@ -137,17 +319,14 @@ bool Verify() {
 } // namespace
 
 int main() {
-    STARTUPINFOA info{};
-    info.cb = sizeof(info);
-    char cmd[] = "aim.exe --built-in";
-    if (!CreateProcessA(".\\aim.exe", cmd, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &info, &child))
-        return 1;
+    if (!Launch()) return 1;
     bool passed = Verify();
-    if (!passed) TerminateProcess(child.hProcess, 1);
+    if (!passed && child.hProcess) TerminateProcess(child.hProcess, 1);
     CloseHandle(child.hThread);
     CloseHandle(child.hProcess);
     if (passed)
-        std::puts("PASS Sign On / group, batch, cancel and mobile / Buddy List / IM / resize / room / Away "
-                  "/ Sign Off");
+        std::puts("PASS Save, restart, groups only, merge, replace and reject / retained mobile group / "
+                  "open IM and chat during replacement / Sign On / group, batch, cancel and mobile / "
+                  "Buddy List / IM / resize / room / Away / Sign Off");
     return passed ? 0 : 1;
 }

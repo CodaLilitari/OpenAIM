@@ -21,6 +21,8 @@ enum Id {
     Mobile,
     ReturnToList,
     Artwork,
+    SaveList,
+    LoadList,
     History = 2001,
     Input,
     Send,

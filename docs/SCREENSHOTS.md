@@ -23,7 +23,7 @@ After artwork setup, choose a screen name or enter a numeric identifier and pres
 ![OpenAIM showing the buddy tree and two separate conversation windows](screenshots/openaim-buddylist-im-chat.png)
 
 - Expand a group and double-click a buddy, or select the buddy and press Enter. Each person has a separate IM window. The Online tab counts visible people and group members. The fallback roster includes sample online, away and offline contacts.
-- List Setup edits the local roster. Changes last until the application exits. Info displays local contact details. Away changes the local status. My AIM → Sign Off closes conversations and returns to Sign On.
+- List Setup edits the local roster. Use My AIM → Save Buddy List to keep a copy after exiting. Info displays local contact details. Away changes the local status. My AIM → Sign Off closes conversations and returns to Sign On.
 - Use the formatting strip, type a message and press Enter or click Send. Shift+Enter inserts a line break. The link tool inserts an HTTPS prefix or styles selected text. Expressions opens the smiley menu. Warn, Block, Games and Talk are disabled.
 - Chat opens the local RetroAIM room with its own transcript and participant list. Neither chat nor IM delivers typed messages to another computer. Closing a conversation discards its local edits.
 - `--chat` opens the Buddy List and room directly. `--demo` retains the existing localhost OSCAR exercise and opens the Buddy List and IM. A combined `--signon` starts at the sign-on window after any requested exercise. The CLI remains the configurable OSCAR client.
@@ -38,6 +38,22 @@ After artwork setup, choose a screen name or enter a numeric identifier and pres
 4. **Delete** removes the selected buddy or an empty user-created group after confirmation. **Return to Buddy List** switches to the Online tab.
 
 The layout draws on read-only inspection of English 5.9.3861 dialog resources. Template 327 places a tree above the four actions and a return button. Templates 249 and 341 supply the field order and geometry for group creation and mobile entry. Template 109 uses a group selector, a name list and a New Group button. OpenAIM uses a multiline editor there so names can be entered directly without a server lookup. See [the Win32 templates](../src/aim/roster.rc). The text, batch rules and simulated online state are local implementation choices.
+
+## Keeping a local Buddy List
+
+| My AIM → Save Buddy List | My AIM → Load Buddy List |
+| --- | --- |
+| ![Save Buddy List](screenshots/openaim-save-list.png) | ![Load Buddy List](screenshots/openaim-load-list.png) |
+
+1. Choose **My AIM → Save Buddy List**. Leave **Buddy screen names** checked to include the names, or clear it to keep just your groups. Choose a private local folder and a new `.txt` name using Browse or enter its full path. Existing files are kept. OpenAIM never saves the list automatically.
+2. After restarting, choose **My AIM → Load Buddy List** and open your file. By default, new buddies and groups join the existing list. Matching names keep their current group. Clear **Buddy screen names** to merge just the groups. This also turns off replacement.
+3. Choose **Replace the current non-mobile list** only to discard unsaved non-mobile changes. The three standard groups and any groups containing mobile contacts remain available. Open conversations keep their history, even if a buddy leaves the list.
+
+**The file is plain text.** Any personal information entered directly as an ordinary screen name or group name will be visible there. Contacts added through Mobile and their aliases stay out of the file. Conversations, presence, credentials and sign-on settings are excluded.
+
+This version supports OpenAIM's own text files on the same Windows code page. The format has a version and code-page header, group rows, optional buddy rows and a closing marker. Import validates the full file before changing the list. It limits input to 256 KiB and 4,096 rows. Original AIM backup files and saved preferences remain unsupported.
+
+The [screen checklist](GUI_PARITY.md) explains how the new dialogs use original templates 134 and 135. The offline desktop test saved synthetic names, excluded a mobile number and alias, refused an overwrite, restarted and imported the file twice without duplicating names. A truncated list was rejected with the roster intact. The captured run used Alt+S to open List Setup, a mouse click to return to Online, Alt+M then S or L for the dialogs, Escape to cancel and Alt+I to open an IM. File transfer tests used the direct path field rather than the system picker.
 
 ## Optional local artwork
 
