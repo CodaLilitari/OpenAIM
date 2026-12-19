@@ -1,0 +1,107 @@
+#include <windows.h>
+
+// Geometry in dialog units, English AIM 5.9.3861 templates 291, 292, 288 and 277.
+// The child pages use ordinary Win32 controls in place of AIM's private classes.
+291 DIALOGEX 0, 0, 380, 250
+STYLE DS_MODALFRAME | DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+EXSTYLE WS_EX_CONTROLPARENT
+CAPTION "OpenAIM Preferences"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CTEXT "Category", -1, 3, 3, 55, 8
+    LISTBOX 1131, 3, 13, 67, 234, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | WS_TABSTOP | WS_BORDER | NOT LBS_SORT
+    LTEXT "", 1132, 66, 3, 297, 8, SS_NOPREFIX
+    DEFPUSHBUTTON "OK", IDOK, 219, 233, 50, 14
+    PUSHBUTTON "Cancel", IDCANCEL, 273, 233, 50, 14
+    PUSHBUTTON "Apply", 264, 327, 233, 50, 14, WS_DISABLED
+END
+
+292 DIALOGEX 0, 0, 300, 215
+STYLE DS_CONTROL | DS_SETFONT | WS_CHILD
+EXSTYLE WS_EX_CONTROLPARENT
+FONT 8, "MS Sans Serif"
+BEGIN
+    GROUPBOX "Who can contact me", 254, 4, 2, 286, 111
+    AUTORADIOBUTTON "Allow &everyone", 239, 9, 11, 120, 9, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "Allow only my &buddies", 240, 9, 21, 120, 9
+    AUTORADIOBUTTON "Allow only the users be&low", 243, 9, 31, 120, 9
+    AUTORADIOBUTTON "Block e&veryone", 241, 153, 11, 108, 10
+    AUTORADIOBUTTON "Block Internet users only", 1122, 153, 21, 108, 10, WS_DISABLED
+    AUTORADIOBUTTON "Bloc&k the users below", 242, 153, 31, 108, 10
+    LTEXT "Allow List", -1, 9, 43, 129, 9, WS_GROUP
+    LISTBOX 245, 9, 52, 130, 40, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | LBS_WANTKEYBOARDINPUT | WS_TABSTOP | WS_BORDER | WS_VSCROLL | NOT LBS_SORT
+    PUSHBUTTON "&Add Name", 248, 13, 95, 51, 14
+    PUSHBUTTON "&Remove", 249, 73, 95, 51, 14
+    LTEXT "Block List", 246, 153, 43, 129, 9
+    LISTBOX 247, 153, 52, 130, 40, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | LBS_WANTKEYBOARDINPUT | WS_TABSTOP | WS_BORDER | WS_VSCROLL | NOT LBS_SORT
+    PUSHBUTTON "&Add Name", 250, 157, 95, 51, 14
+    PUSHBUTTON "&Remove", 251, 217, 95, 51, 14
+    GROUPBOX "Let other users see", 255, 4, 115, 287, 45
+    AUTOCHECKBOX "My idle time", 252, 14, 123, 129, 10, WS_DISABLED
+    AUTOCHECKBOX "When I'm using a mobile device", 1508, 14, 135, 225, 10, WS_DISABLED
+    AUTOCHECKBOX "When I'm typing a reply", 1636, 14, 147, 162, 10, WS_DISABLED
+    GROUPBOX "What people can find using my e-mail address", 256, 3, 163, 286, 47
+    AUTORADIOBUTTON "My screen name", 257, 8, 174, 110, 10, WS_GROUP | WS_DISABLED
+    AUTORADIOBUTTON "Only my account status", 258, 8, 185, 118, 10, WS_DISABLED
+    AUTORADIOBUTTON "Nothing", 259, 8, 196, 114, 10, WS_DISABLED
+END
+
+// Use template 211's short name prompt as a local alternative to an inline editor.
+211 DIALOGEX 0, 0, 184, 60
+STYLE DS_MODALFRAME | DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Add Name"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LTEXT "Enter a &screen name.", 384, 7, 4, 170, 14
+    EDITTEXT 382, 7, 20, 170, 12, ES_AUTOHSCROLL
+    DEFPUSHBUTTON "&OK", IDOK, 40, 40, 40, 14
+    PUSHBUTTON "&Cancel", IDCANCEL, 100, 40, 40, 14
+END
+
+288 DIALOGEX 0, 0, 300, 215
+STYLE DS_CONTROL | DS_SETFONT | WS_CHILD
+EXSTYLE WS_EX_CONTROLPARENT
+FONT 8, "MS Sans Serif"
+BEGIN
+    GROUPBOX "IM Window", 348, 4, 2, 130, 157
+    AUTOCHECKBOX "&Enter inserts a line break", 353, 12, 14, 106, 14
+    AUTOCHECKBOX "&Tab inserts a tab", 354, 12, 28, 100, 14
+    AUTOCHECKBOX "Always &view timestamps", 355, 12, 42, 106, 14
+    AUTOCHECKBOX "Use text smileys", 356, 12, 56, 99, 14, WS_DISABLED
+    AUTOCHECKBOX "Ask before accepting IMs from outside my Buddy List", 357, 12, 70, 102, 26, BS_MULTILINE | WS_DISABLED
+    AUTOCHECKBOX "Notify me about my buddies", 1053, 12, 97, 108, 17, BS_MULTILINE | WS_DISABLED
+    AUTOCHECKBOX "Allow quieter IM sounds", 1723, 12, 117, 108, 17, BS_MULTILINE | WS_DISABLED
+    PUSHBUTTON "Sounds", 1128, 10, 139, 56, 14, WS_DISABLED
+    GROUPBOX "Chat Room Window", 254, 154, 2, 130, 157
+    AUTOCHECKBOX "Flash on new messages", 683, 162, 14, 110, 17, BS_MULTILINE | WS_DISABLED
+    AUTOCHECKBOX "Announce arrivals and departures", 672, 162, 32, 110, 17, BS_MULTILINE | WS_DISABLED
+    AUTOCHECKBOX "Block chat invitations", 657, 162, 53, 100, 18, BS_MULTILINE | WS_DISABLED
+    AUTOCHECKBOX "&List room participants alphabetically", 673, 162, 74, 100, 18, BS_MULTILINE
+    PUSHBUTTON "Sounds", 1129, 162, 139, 56, 14, WS_DISABLED
+    GROUPBOX "Mobile Phone", -1, 4, 164, 280, 45
+    LTEXT "Forward messages to a phone", -1, 10, 176, 137, 8, WS_DISABLED
+    PUSHBUTTON "IM Forwarding", 1694, 10, 190, 56, 14, WS_DISABLED
+END
+
+277 DIALOGEX 0, 0, 300, 215
+STYLE DS_CONTROL | DS_SETFONT | WS_CHILD
+EXSTYLE WS_EX_CONTROLPARENT
+FONT 8, "MS Sans Serif"
+BEGIN
+    GROUPBOX "Buddy List Font", -1, 4, 2, 280, 92
+    LTEXT "&Font:", -1, 13, 19, 22, 8
+    COMBOBOX 232, 36, 15, 154, 78, CBS_DROPDOWNLIST | CBS_SORT | WS_VSCROLL | WS_TABSTOP
+    LTEXT "&Size:", -1, 13, 39, 22, 8
+    COMBOBOX 233, 36, 35, 29, 78, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    CONTROL "", 231, "SysTreeView32", WS_BORDER | WS_VSCROLL | 0x0005, 13, 53, 215, 36
+    AUTOCHECKBOX "Dock the Buddy List to either edge of the screen", 820, 13, 98, 221, 10, WS_DISABLED
+    AUTOCHECKBOX "Dim idle buddies after", 234, 13, 113, 144, 10, WS_DISABLED
+    EDITTEXT 235, 160, 113, 15, 12, WS_DISABLED
+    LTEXT "minutes", 236, 177, 113, 26, 10, WS_DISABLED
+    AUTOCHECKBOX "Flash when buddies sign on or off", 237, 13, 127, 190, 10, WS_DISABLED
+    AUTOCHECKBOX "Hide the taskbar button when minimized", 1491, 13, 141, 200, 10, WS_DISABLED
+    AUTOCHECKBOX "Sign off on closing the Buddy List", 1492, 13, 155, 200, 10, WS_DISABLED
+    AUTOCHECKBOX "Play extended local sounds", 1866, 13, 169, 240, 10, WS_DISABLED
+    AUTOCHECKBOX "Keep a Recent Buddies group for IMs", 1910, 13, 183, 240, 10, WS_DISABLED
+    PUSHBUTTON "Sounds", 1125, 13, 198, 70, 14, WS_DISABLED
+END

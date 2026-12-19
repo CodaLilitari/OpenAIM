@@ -3,12 +3,14 @@
 #include "art.h"
 #include "desktop.h"
 #include "buddy_files.h"
+#include "preferences.h"
 #include "art_setup.h"
 #include <commctrl.h>
 #include <richedit.h>
 #include <algorithm>
 #include <cstring>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 #include <sstream>
@@ -27,32 +29,34 @@ struct Ui {
     std::vector<std::string> groups{"Buddies", "Family", "Co-Workers"};
     HWND buddy = nullptr, signOn = nullptr, room = nullptr;
     std::map<std::string, HWND> ims;
-    std::map<std::string, PeerState> peers;
+    std::map<std::string, int> warnings;
+    std::set<std::string> members;
+    std::vector<std::string> roomMembers;
+    Preferences prefs;
     std::vector<Contact> contacts;
-    HFONT font = nullptr, awayFont = nullptr, groupFont = nullptr;
+    HFONT font = nullptr, rosterFont = nullptr, awayFont = nullptr, groupFont = nullptr;
     bool away = false;
 } ui;
-
-// Preserve a conversation's state across roster edits and reopenings. Nothing
-// is exported or sent to a server. Spaces and case do not distinguish AIM names.
-std::string PeerKey(std::string name) {
-    name.erase(std::remove(name.begin(), name.end(), ' '), name.end());
-    CharLowerBuffA(name.data(), static_cast<DWORD>(name.size()));
-    return name;
-}
-
-PeerState State(const std::string &name) {
-    auto found = ui.peers.find(PeerKey(name));
-    return found == ui.peers.end() ? PeerState{} : found->second;
-}
 
 bool Other(const std::string &name) {
     return !name.empty() && PeerKey(name) != PeerKey(ui.data->myScreenName);
 }
 
+bool Blocked(const Preferences &prefs, const std::string &name) {
+    auto key = PeerKey(name);
+    return Other(name) && !prefs.permits(key, ui.members.count(key) != 0);
+}
+
+PeerState State(const std::string &name) {
+    auto found = ui.warnings.find(PeerKey(name));
+    return {found == ui.warnings.end() ? 0 : found->second, Blocked(ui.prefs, name)};
+}
+
 void BlockBuddy(HWND owner, const std::string &name);
 void RefreshActions(HWND hwnd);
 void Populate(HWND hwnd);
+void ApplyPreferences(const Preferences &prefs);
+void ShowPreferences(HWND owner, Page start);
 
 HWND Control(HWND window, int id, const char *type, const char *caption, DWORD style, int x = 0, int y = 0,
              int w = 0, int h = 0, DWORD ex = 0) {
@@ -121,7 +125,8 @@ void ShowSignOn() {
     while (!ui.ims.empty())
         DestroyWindow(ui.ims.begin()->second);
     if (ui.room) DestroyWindow(ui.room);
-    ui.peers.clear();
+    ui.warnings.clear();
+    ApplyPreferences(Preferences{});
     Populate(ui.buddy);
     ShowWindow(ui.buddy, SW_HIDE);
     Display(ui.signOn, ScreenName);
@@ -251,6 +256,12 @@ bool Editing(HWND hwnd) {
 void Populate(HWND hwnd) {
     auto tree = GetDlgItem(hwnd, Roster);
     bool editing = Editing(hwnd);
+    ui.members.clear();
+    for (const auto &contact : ui.contacts) ui.members.insert(PeerKey(contact.name));
+    if (ui.prefs.rule == ContactRule::Buddies) {
+        for (const auto &im : ui.ims) RefreshActions(im.second);
+        if (ui.room) RefreshActions(ui.room);
+    }
     TreeView_DeleteAllItems(tree);
     auto groups = ui.groups;
     if (!editing) groups.emplace_back("Offline");
@@ -510,6 +521,8 @@ HMENU BuddyMenu() {
     auto aim = Submenu(bar, "&My AIM");
     AppendMenuA(aim, MF_STRING, Away, "Set &Away");
     AppendMenuA(aim, MF_STRING, Setup, "Setup &Buddy List...\tAlt+S");
+    auto options = Submenu(aim, "Edit &Options");
+    AppendMenuA(options, MF_STRING, EditPreferences, "Edit &Preferences...\tF3");
     AppendMenuA(aim, MF_SEPARATOR, 0, nullptr);
     AppendMenuA(aim, MF_STRING, LoadList, "&Load Buddy List...");
     AppendMenuA(aim, MF_STRING, SaveList, "&Save Buddy List...");
@@ -673,6 +686,9 @@ LRESULT CALLBACK BuddyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 case Chat:
                     MessageWindow("RetroAIM", true);
                     return 0;
+                case EditPreferences:
+                    ShowPreferences(hwnd, Page::Privacy);
+                    return 0;
                 case SaveList:
                 case LoadList: {
                     const bool saving = LOWORD(wp) == SaveList;
@@ -732,6 +748,9 @@ HMENU ConversationMenu(bool room) {
     HMENU bar = CreateMenu();
     auto file = Submenu(bar, "&File");
     AppendMenuA(file, MF_STRING, Clear, "C&lear Window");
+    AppendMenuA(file, MF_STRING, room ? ChatPreferences : ImPreferences,
+                room ? "C&hat Preferences..." : "&IM Preferences...");
+    AppendMenuA(file, MF_SEPARATOR, 0, nullptr);
     AppendMenuA(file, MF_STRING, Close, "&Close");
     auto edit = Submenu(bar, "&Edit");
     AppendMenuA(edit, MF_STRING, Undo, "&Undo\tCtrl+Z");
@@ -744,6 +763,7 @@ HMENU ConversationMenu(bool room) {
         auto insert = Submenu(bar, "I&nsert");
         AppendMenuA(insert, MF_STRING, Smile, "&Smiley...");
         AppendMenuA(insert, MF_STRING, Link, "&Link...");
+        AppendMenuA(insert, MF_STRING, Timestamp, "&Timestamp\tF2");
     }
     auto people = Submenu(bar, "&People");
     AppendMenuA(people, MF_STRING, Info, room ? "&Get Info..." : "&Info...\tAlt+O");
@@ -756,6 +776,8 @@ HMENU ConversationMenu(bool room) {
         AppendMenuA(people, MF_STRING, Chat, "Join &Chat Room...");
         AppendMenuA(bar, MF_RIGHTJUSTIFY | MF_DISABLED, WarningLevel, "");
     } else {
+        auto view = Submenu(bar, "&View");
+        AppendMenuA(view, MF_STRING, Timestamp, "&Timestamp\tF2");
         // Keep the existing formatting commands reachable from Edit in a room.
         AppendMenuA(edit, MF_SEPARATOR, 0, nullptr);
         AppendMenuA(edit, MF_STRING, Smile, "&Smiley...");
@@ -831,7 +853,13 @@ void Insert(HWND edit, const std::string &text) {
 void BeginLine(HWND history, const std::string &from, bool mine) {
     SendMessageA(history, EM_SETSEL, -1, -1);
     Style(history, mine ? RGB(212, 0, 0) : RGB(0, 0, 225), true);
-    Insert(history, from + ": ");
+    auto speaker = from;
+    if (ui.prefs.timestamps && from == ui.data->myScreenName) {
+        char time[40]{};
+        if (GetTimeFormatA(LOCALE_USER_DEFAULT, 0, nullptr, "h:mm:ss tt", time, sizeof(time)))
+            speaker += std::string(" (") + time + ")";
+    }
+    Insert(history, speaker + ": ");
     Style(history, 0, false);
 }
 
@@ -874,6 +902,8 @@ void RefreshActions(HWND hwnd) {
     auto state = State(name);
     bool room = GetDlgItem(hwnd, People) != nullptr;
     auto menu = GetMenu(hwnd);
+    CheckMenuItem(GetSubMenu(menu, room ? 3 : 2), Timestamp,
+                  MF_BYCOMMAND | (ui.prefs.timestamps ? MF_CHECKED : MF_UNCHECKED));
     auto people = GetSubMenu(menu, room ? 2 : 3);
     auto toggle = [&](int id, bool enabled) {
         EnableMenuItem(people, id, MF_BYCOMMAND | (enabled ? MF_ENABLED : MF_GRAYED));
@@ -920,24 +950,62 @@ void UpdatePeer(HWND owner, const std::string &name, const std::string &message)
     }
 }
 
-void BlockBuddy(HWND owner, const std::string &name) {
-    if (!Other(name)) return;
-    const bool block = !State(name).blocked;
-    std::string prompt = (block ? "Block " : "Unblock ") + name + "?\n\n";
-    prompt += block ? "You won't be able to send instant messages to this buddy until you unblock "
-                      "them or sign off. This affects only the local preview."
-                    : "You will be able to send local instant messages to this buddy again.";
-    if (MessageBoxA(owner, prompt.c_str(), block ? "Block Buddy" : "Unblock Buddy",
-                    MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES)
-        return;
-    ui.peers[PeerKey(name)].blocked = block;
-    // Update the row in place to keep the selected group, expansion state and scroll position.
+void FillParticipants(HWND list, const std::string &selected = {}) {
+    // Sort the room snapshot, not the current roster. Editing the Buddy List
+    // while the room is open must not add or remove participants on a sort.
+    auto names = ui.roomMembers;
+    if (ui.prefs.alphabetic)
+        std::stable_sort(names.begin(), names.end(),
+                         [](auto &a, auto &b) { return lstrcmpiA(a.c_str(), b.c_str()) < 0; });
+    SendMessageA(list, LB_RESETCONTENT, 0, 0);
+    for (auto &name : names) {
+        auto index = SendMessageA(list, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(name.c_str()));
+        if (name == selected) SendMessageA(list, LB_SETCURSEL, index, 0);
+    }
+}
+
+void ApplyPreferences(const Preferences &prefs) {
+    auto previous = ui.prefs;
+    ui.prefs = prefs;
     auto tree = GetDlgItem(ui.buddy, Roster);
+    if (previous.face != prefs.face || previous.points != prefs.points) {
+        auto regular = RosterFont(tree, prefs);
+        auto bold = RosterFont(tree, prefs, true);
+        auto italic = RosterFont(tree, prefs, false, true);
+        if (regular && bold && italic) {
+            std::swap(ui.rosterFont, regular);
+            std::swap(ui.groupFont, bold);
+            std::swap(ui.awayFont, italic);
+            SendMessageA(tree, WM_SETFONT, reinterpret_cast<WPARAM>(ui.rosterFont), TRUE);
+            TreeView_SetItemHeight(tree, -1);
+            TreeView_SetItemHeight(tree, std::max(17, TreeView_GetItemHeight(tree) + 2));
+        }
+        if (regular) DeleteObject(regular);
+        if (bold) DeleteObject(bold);
+        if (italic) DeleteObject(italic);
+    }
+    if (ui.room && previous.alphabetic != prefs.alphabetic)
+        FillParticipants(GetDlgItem(ui.room, People), Recipient(ui.room));
+    for (auto &im : ui.ims) {
+        RefreshActions(im.second);
+        if (Blocked(previous, im.first) != Blocked(ui.prefs, im.first)) {
+            bool block = Blocked(ui.prefs, im.first);
+            Notice(im.second, im.first + (block ? " is blocked for this session." : " is unblocked."));
+        }
+    }
+    if (ui.room) RefreshActions(ui.room);
+    if (previous.rule == prefs.rule && previous.allowed == prefs.allowed &&
+        previous.blocked == prefs.blocked)
+        return;
+    // Update the row in place to keep the selected group, expansion state and scroll position.
     for (auto group = TreeView_GetRoot(tree); group; group = TreeView_GetNextSibling(tree, group)) {
         for (auto row = TreeView_GetChild(tree, group); row; row = TreeView_GetNextSibling(tree, row)) {
             int i = Index(tree, row);
-            if (i < 0 || PeerKey(ui.contacts[i].name) != PeerKey(name)) continue;
-            auto label = ui.contacts[i].name + (block ? " (blocked)" : "");
+            if (i < 0) continue;
+            const auto &name = ui.contacts[i].name;
+            bool block = Blocked(ui.prefs, name);
+            if (block == Blocked(previous, name)) continue;
+            auto label = name + (block ? " (blocked)" : "");
             TVITEMA item{};
             item.mask = TVIF_TEXT;
             item.hItem = row;
@@ -945,7 +1013,58 @@ void BlockBuddy(HWND owner, const std::string &name) {
             TreeView_SetItem(tree, &item);
         }
     }
-    UpdatePeer(owner, name, name + (block ? " is blocked for this session." : " is unblocked."));
+}
+
+void ShowPreferences(HWND owner, Page start) {
+    // The desktop has independent top-level windows. Avoid conflicting edits
+    // to the same list while the modal dialog is staging changes.
+    std::vector<HWND> paused;
+    auto pause = [&](HWND window) {
+        if (window && window != owner && IsWindowEnabled(window)) {
+            paused.push_back(window);
+            EnableWindow(window, FALSE);
+        }
+    };
+    pause(ui.buddy);
+    pause(ui.room);
+    for (const auto &im : ui.ims)
+        pause(im.second);
+    EditOptions(owner, start, ui.data->myScreenName, ui.prefs, ApplyPreferences);
+    for (auto window : paused)
+        EnableWindow(window, TRUE);
+}
+
+void BlockBuddy(HWND owner, const std::string &name) {
+    if (!Other(name)) return;
+    bool block = !State(name).blocked;
+    auto prefs = ui.prefs;
+    auto key = PeerKey(name);
+    // Switching to a populated inactive list could unexpectedly change other
+    // contacts. Do not make that choice for the user or remove a roster entry.
+    if (prefs.rule == ContactRule::Everyone && prefs.blocked.empty()) prefs.rule = ContactRule::Block;
+    if (prefs.rule == ContactRule::Nobody && prefs.allowed.empty()) prefs.rule = ContactRule::Allow;
+    if (prefs.rule != ContactRule::Allow && prefs.rule != ContactRule::Block) {
+        if (MessageBoxA(owner,
+                        "Your Privacy setting controls this buddy. Open Preferences to change "
+                        "which list is active?",
+                        "Privacy Preferences", MB_YESNO | MB_ICONQUESTION) == IDYES)
+            ShowPreferences(owner, Page::Privacy);
+        return;
+    }
+    std::string prompt = (block ? "Block " : "Unblock ") + name + "?\n\n";
+    prompt += block ? "You won't be able to send instant messages to this buddy until you unblock "
+                      "them or sign off. This affects only the local preview."
+                    : "You will be able to send local instant messages to this buddy again.";
+    if (MessageBoxA(owner, prompt.c_str(), block ? "Block Buddy" : "Unblock Buddy",
+                    MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES)
+        return;
+    bool usingBlock = prefs.rule == ContactRule::Block;
+    auto &names = usingBlock ? prefs.blocked : prefs.allowed;
+    if (block == usingBlock)
+        names[key] = name;
+    else
+        names.erase(key);
+    ApplyPreferences(prefs);
 }
 
 struct Warning {
@@ -986,7 +1105,7 @@ void WarnBuddy(HWND owner, const std::string &name) {
     if (DialogBoxParamA(GetModuleHandleA(nullptr), MAKEINTRESOURCEA(142), owner, WarningDialog,
                         reinterpret_cast<LPARAM>(&warning)) != IDOK)
         return;
-    ui.peers[PeerKey(name)].warning = warning.next;
+    ui.warnings[PeerKey(name)] = warning.next;
     std::string from = warning.anonymous ? "Anonymous warning" : "Warning from " + ui.data->myScreenName;
     UpdatePeer(owner, name,
                from + " (local). " + name + " is now at " + std::to_string(warning.next) + "%.");
@@ -1061,11 +1180,10 @@ LRESULT CALLBACK ConversationProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 auto list = Control(hwnd, People, "LISTBOX", "",
                                     LBS_NOINTEGRALHEIGHT | LBS_NOTIFY | WS_VSCROLL | WS_TABSTOP, 0, 0,
                                     0, 0, WS_EX_CLIENTEDGE);
-                SendMessageA(list, LB_ADDSTRING, 0,
-                             reinterpret_cast<LPARAM>(ui.data->myScreenName.c_str()));
+                ui.roomMembers = {ui.data->myScreenName};
                 for (auto &c : ui.contacts)
-                    if (c.online)
-                        SendMessageA(list, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(c.name.c_str()));
+                    if (c.online) ui.roomMembers.push_back(c.name);
+                FillParticipants(list);
             }
             Action(hwnd, Color, "A");
             Action(hwnd, Highlight, "A");
@@ -1172,6 +1290,17 @@ LRESULT CALLBACK ConversationProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 case Input:
                     if (HIWORD(wp) == EN_CHANGE) EnableWindow(GetDlgItem(hwnd, Send), CanSend(hwnd));
                     return 0;
+                case ImPreferences:
+                case ChatPreferences:
+                    ShowPreferences(hwnd, Page::Messages);
+                    SetFocus(edit);
+                    return 0;
+                case Timestamp: {
+                    auto prefs = ui.prefs;
+                    prefs.timestamps = !prefs.timestamps;
+                    ApplyPreferences(prefs);
+                    return 0;
+                }
                 case People:
                     if (HIWORD(wp) == LBN_SELCHANGE) RefreshActions(hwnd);
                     if (HIWORD(wp) != LBN_DBLCLK) return 0;
@@ -1258,9 +1387,10 @@ LRESULT CALLBACK ConversationProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             break;
         }
         case WM_DESTROY:
-            if (ui.room == hwnd)
+            if (ui.room == hwnd) {
                 ui.room = nullptr;
-            else {
+                ui.roomMembers.clear();
+            } else {
                 auto it = std::find_if(ui.ims.begin(), ui.ims.end(),
                                        [&](auto &pair) { return pair.second == hwnd; });
                 if (it != ui.ims.end()) ui.ims.erase(it);
@@ -1319,6 +1449,10 @@ bool Key(MSG &msg) {
         return true;
     }
     if (window == ui.buddy) {
+        if (msg.message == WM_KEYDOWN && msg.wParam == VK_F3) {
+            SendMessageA(window, WM_COMMAND, EditPreferences, 0);
+            return true;
+        }
         // English menu 103 identifies these shortcuts for the buddy window.
         if (msg.message == WM_SYSKEYDOWN && (msg.lParam & (1L << 29)) &&
             !(GetKeyState(VK_CONTROL) & 0x8000)) {
@@ -1338,16 +1472,26 @@ bool Key(MSG &msg) {
         }
     }
     if (GetDlgItem(window, Input) == msg.hwnd && msg.message == WM_KEYDOWN) {
-        if (msg.wParam == VK_RETURN && !(GetKeyState(VK_SHIFT) & 0x8000)) {
+        const bool im = window != ui.room;
+        const bool ctrl = GetKeyState(VK_CONTROL) & 0x8000;
+        const bool shift = GetKeyState(VK_SHIFT) & 0x8000;
+        if (msg.wParam == VK_RETURN && !shift && (ctrl || !im || !ui.prefs.multiline)) {
             SendLocal(window);
             return true;
         }
         if (msg.wParam == VK_TAB) {
-            SetFocus(GetNextDlgTabItem(window, msg.hwnd, GetKeyState(VK_SHIFT) & 0x8000));
+            if (im && ui.prefs.tab && !ctrl && !shift)
+                Insert(msg.hwnd, "\t");
+            else
+                SetFocus(GetNextDlgTabItem(window, msg.hwnd, shift));
             return true;
         }
     }
     if (GetDlgItem(window, Input)) {
+        if (msg.message == WM_KEYDOWN && msg.wParam == VK_F2) {
+            SendMessageA(window, WM_COMMAND, Timestamp, 0);
+            return true;
+        }
         if (msg.message == WM_SYSKEYDOWN && (msg.lParam & (1L << 29)) &&
             !(GetKeyState(VK_CONTROL) & 0x8000) && msg.wParam == 'O') {
             SendMessageA(window, WM_COMMAND, Info, 0);
@@ -1422,6 +1566,7 @@ int RunDesktop(Desktop &data, int show) {
     if (!LocalIcon()) DestroyIcon(icon);
     FreeLocalArt();
     DeleteObject(ui.font);
+    if (ui.rosterFont) DeleteObject(ui.rosterFont);
     DeleteObject(ui.awayFont);
     DeleteObject(ui.groupFont);
     FreeLibrary(rich);

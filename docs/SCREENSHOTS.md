@@ -28,6 +28,22 @@ After artwork setup, choose a screen name or enter a numeric identifier and pres
 - Chat opens the local RetroAIM room with its own transcript and participant list. Neither chat nor IM delivers typed messages to another computer. Closing a conversation discards its local edits.
 - `--chat` opens the Buddy List and room directly. `--demo` retains the existing localhost OSCAR exercise and opens the Buddy List and IM. A combined `--signon` starts at the sign-on window after any requested exercise. The CLI remains the configurable OSCAR client.
 
+## Preferences
+
+Press **F3** on the Buddy List or choose **My AIM → Edit Options → Edit Preferences**. The category list switches between three pages. **Apply** updates open windows and keeps the dialog open. **OK** applies and closes. Cancelling with pending changes asks whether to discard them. Applied settings last until Sign Off or exit and stay out of saved Buddy List files.
+
+![Privacy page with Darkahn on the Allow List](screenshots/openaim-privacy.png)
+
+**Privacy** controls which local IM conversations can send and warn. Choose everyone, only your buddies, only the Allow List, nobody, or everyone except the Block List. For either named list, choose **Add Name** and enter a screen name. Select a row and choose **Remove** to take it off the list. Spacing and capitalization do not distinguish names. Only the selected rule takes effect. Room messages remain available.
+
+Block and Unblock in an IM or on the Buddy List edit the active list. If the rule depends on roster membership or switching would reactivate a populated list, OpenAIM offers to open Privacy first. No buddy is removed automatically. The offline preview has no account directory, presence sharing or server enforcement. Controls for these services are disabled.
+
+| Buddy List | IM/Chat/Mobile |
+| --- | --- |
+| ![Buddy List font preview at eleven points](screenshots/openaim-buddy-font.png) | ![Conversation keyboard, timestamp and participant settings](screenshots/openaim-im-preferences.png) |
+
+**Buddy List** previews the font and size before applying them. **IM/Chat/Mobile** also opens from **File → IM Preferences** or **File → Chat Preferences**. Enable line breaks on Enter to compose a multiline IM, then use Ctrl+Enter or Send. With tab insertion enabled, Ctrl+Tab moves focus. F2 toggles timestamps on new local messages. Alphabetical sorting keeps the selected participant.
+
 ## Warning and blocking a buddy
 
 | Send Warning | Block Buddy |
@@ -139,5 +155,7 @@ The MinGW-w64 x86 tests passed on isolated desktops in Windows 11 Pro build 2630
 The [desktop smoke test](../tools/desktop_smoke.cpp) passed with built-in artwork. It checked Sign On, group and mobile entries, exporting and loading a list across restart, merge, replacement, invalid input, IM resizing, chat, warning and block state, Away and Sign Off. It used a temporary text file and local examples.
 
 Compile `tools/desktop_smoke.cpp` as shown above, place `smoke.exe` beside the rebuilt `aim.exe` and run it from that directory. Its child process now uses the same desktop as the test.
+
+The expanded x86 smoke test also passed on Windows 11 with built-in art. It opened Preferences with F3, checked five privacy rules, applied Block and Unblock across windows, replaced the roster, checked cancellation, font sizing, timestamps and participant ordering, then verified that Sign Off reset the settings.
 
 These checks drive controls with window messages. The gallery still shows Wine. A native visual comparison, physical keyboard and mouse tests, the system file picker and high DPI remain open.

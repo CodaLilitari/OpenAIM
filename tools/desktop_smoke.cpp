@@ -11,13 +11,14 @@ PROCESS_INFORMATION child{};
 
 bool Has(HWND window, const char *part);
 
-HWND Find(const char *cls, const char *title = nullptr) {
+HWND Find(const char *cls, const char *title = nullptr, HWND parent = nullptr) {
     for (int n = 0; n < 100; ++n) {
         HWND window = nullptr;
         while ((window = FindWindowExA(nullptr, window, cls, nullptr))) {
             DWORD owner = 0;
             GetWindowThreadProcessId(window, &owner);
-            if (owner == child.dwProcessId && IsWindowVisible(window) && (!title || Has(window, title)))
+            if (owner == child.dwProcessId && IsWindowVisible(window) &&
+                (!parent || GetWindow(window, GW_OWNER) == parent) && (!title || Has(window, title)))
                 return window;
         }
         Sleep(30);
@@ -42,6 +43,25 @@ template <typename Ready> bool Await(Ready ready) {
 
 bool Rows(HWND tree, unsigned count) {
     return Await([&] { return TreeView_GetCount(tree) == count; });
+}
+
+void Click(HWND h, int id) {
+    SendDlgItemMessageA(h, id, BM_CLICK, 0, 0);
+}
+
+HWND OpenPrivacy(HWND main) {
+    PostMessageA(GetDlgItem(main, Roster), WM_KEYDOWN, VK_F3, 0);
+    auto shell = Find("#32770", "LocalTest's OpenAIM Preferences");
+    if (shell && Await([&] { return GetDlgItem(shell, 292) != nullptr; })) return shell;
+    return nullptr;
+}
+
+bool SetContactRule(HWND main, int id) {
+    auto shell = OpenPrivacy(main);
+    if (!shell) return false;
+    Click(GetDlgItem(shell, 292), id);
+    SendMessageA(shell, WM_COMMAND, IDOK, 0);
+    return Await([&] { return !IsWindow(shell) && IsWindowEnabled(main); });
 }
 
 bool MakeGroup(HWND main, const char *name) {
@@ -172,6 +192,12 @@ bool CheckReplace(HWND main, HWND tree, const std::wstring &file) {
         !Has(GetDlgItem(im, History), "before IM") || !Has(GetDlgItem(room, History), "before room") ||
         Has(GetDlgItem(im, History), "after room") || Has(GetDlgItem(room, History), "after IM"))
         return false;
+    // The same conversation becomes read-only for sends under a buddies-only rule.
+    if (!SetContactRule(main, 240) || SendLine(im, "outside roster") ||
+        !Has(GetDlgItem(im, Input), "outside roster") || !SetContactRule(main, 239))
+        return false;
+    SendMessageA(im, WM_COMMAND, Send, 0);
+    if (!Has(GetDlgItem(im, History), "outside roster")) return false;
     SendMessageA(im, WM_CLOSE, 0, 0);
     SendMessageA(room, WM_CLOSE, 0, 0);
 
@@ -368,6 +394,123 @@ bool CheckWarnings(HWND main, HWND im, HWND room) {
     return true;
 }
 
+HWND Category(HWND shell, int index, int page) {
+    auto list = GetDlgItem(shell, 1131);
+    SendMessageA(list, LB_SETCURSEL, index, 0);
+    SendMessageA(shell, WM_COMMAND, MAKEWPARAM(1131, LBN_SELCHANGE), reinterpret_cast<LPARAM>(list));
+    return GetDlgItem(shell, page);
+}
+
+bool CheckPreferences(HWND main, HWND im, HWND room) {
+    // The previous test blocked Darkahn from an IM. Check the same entry on Privacy.
+    auto shell = OpenPrivacy(main);
+    CHECK(shell && !IsWindowEnabled(GetDlgItem(shell, 264)));
+    auto page = GetDlgItem(shell, 292);
+    auto names = GetDlgItem(page, 247);
+    CHECK(!IsWindowEnabled(GetDlgItem(page, 1122)) && !IsWindowEnabled(GetDlgItem(page, 1636)));
+    CHECK(IsDlgButtonChecked(page, 242) == BST_CHECKED && !IsWindowEnabled(GetDlgItem(page, 245)));
+    CHECK(SendMessageA(names, LB_GETCOUNT, 0, 0) == 1);
+    CHECK(SendMessageA(names, LB_FINDSTRINGEXACT, -1, reinterpret_cast<LPARAM>("Darkahn")) == 0);
+    SendMessageA(names, LB_SETCURSEL, 0, 0);
+    SendMessageA(page, WM_COMMAND, MAKEWPARAM(247, LBN_SELCHANGE), reinterpret_cast<LPARAM>(names));
+    Click(page, 251);
+    CHECK(SendMessageA(names, LB_GETCOUNT, 0, 0) == 0 && IsWindowEnabled(GetDlgItem(shell, 264)));
+    CHECK(!IsWindowEnabled(GetDlgItem(im, Warn)));
+    Click(shell, 264);
+    CHECK(IsWindowEnabled(GetDlgItem(im, Warn)) && !IsWindowEnabled(GetDlgItem(shell, 264)));
+
+    Click(page, 243);
+    CHECK(IsWindowEnabled(GetDlgItem(page, 245)) && !IsWindowEnabled(GetDlgItem(page, 247)));
+    auto add = [&] {
+        PostMessageA(page, WM_COMMAND, 248, 0);
+        return Find("#32770", "Add to Allow List");
+    };
+    auto enter = [](HWND h, const char *name) {
+        SendDlgItemMessageA(h, 382, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(name));
+        SendMessageA(h, WM_COMMAND, IDOK, 0);
+    };
+    auto prompt = add();
+    CHECK(prompt);
+    enter(prompt, "buddy@example.invalid");
+    CHECK(Has(GetDlgItem(prompt, 384), "e-mail"));
+    enter(prompt, "local test");
+    CHECK(Has(GetDlgItem(prompt, 384), "someone else"));
+    enter(prompt, "Darkahn");
+    CHECK(Await([&] { return SendDlgItemMessageA(page, 245, LB_GETCOUNT, 0, 0) == 1; }));
+    prompt = add();
+    CHECK(prompt);
+    enter(prompt, " D a r K A H N ");
+    CHECK(Has(GetDlgItem(prompt, 384), "already"));
+    SendMessageA(prompt, WM_COMMAND, IDCANCEL, 0);
+    CHECK(Await([&] { return !IsWindow(prompt); }));
+
+    auto previousHeight = TreeView_GetItemHeight(GetDlgItem(main, Roster));
+    auto fonts = Category(shell, 0, 277);
+    CHECK(fonts && GetDlgItem(fonts, 231));
+    auto sizes = GetDlgItem(fonts, 233);
+    CHECK(SendMessageA(sizes, CB_SETCURSEL, 5, 0) != CB_ERR);
+    SendMessageA(fonts, WM_COMMAND, MAKEWPARAM(233, CBN_SELCHANGE), reinterpret_cast<LPARAM>(sizes));
+    auto messages = Category(shell, 1, 288);
+    CHECK(messages && !IsWindowEnabled(GetDlgItem(messages, 1694)));
+    for (int id : {353, 354, 355, 673})
+        Click(messages, id);
+    page = Category(shell, 2, 292);
+    CHECK(page && IsDlgButtonChecked(page, 243) == BST_CHECKED);
+    CHECK(SendDlgItemMessageA(page, 245, LB_GETCOUNT, 0, 0) == 1);
+    Click(shell, IDOK);
+    CHECK(Await([&] { return !IsWindow(shell) && IsWindowEnabled(im); }));
+    CHECK(TreeView_GetItemHeight(GetDlgItem(main, Roster)) > previousHeight);
+    CHECK(IsWindowEnabled(GetDlgItem(im, Warn)));
+    CHECK(SendLine(im, "with timestamp") && Has(GetDlgItem(im, History), "LocalTest ("));
+    auto list = GetDlgItem(room, People);
+    auto index = [&](const char *name) {
+        return SendMessageA(list, LB_FINDSTRINGEXACT, -1, reinterpret_cast<LPARAM>(name));
+    };
+    CHECK(index("Darkahn") >= 0 && index("Darkahn") < index("LocalTest"));
+    CHECK(SendMessageA(list, LB_GETCURSEL, 0, 0) == index("Darkahn"));
+    SendMessageA(list, LB_SETCURSEL, index("Lilitari"), 0);
+    SendMessageA(room, WM_COMMAND, Direct, 0);
+    auto other = Find("OpenAimImWindow", "Lilitari");
+    CHECK(other && !SendLine(other, "held by allow list"));
+    CHECK(ConfirmBlock(other, false, IDYES));
+    CHECK(Await([&] { return IsWindowEnabled(GetDlgItem(other, Send)); }));
+    SendMessageA(other, WM_COMMAND, Send, 0);
+    CHECK(Has(GetDlgItem(other, History), "held by allow list"));
+    CHECK(ConfirmBlock(other, true, IDYES));
+    CHECK(Await([&] { return !IsWindowEnabled(GetDlgItem(other, Warn)); }));
+    SendMessageA(other, WM_CLOSE, 0, 0);
+
+    PostMessageA(im, WM_COMMAND, ImPreferences, 0);
+    shell = Find("#32770", "LocalTest's OpenAIM Preferences");
+    CHECK(shell && GetDlgItem(shell, 288));
+    for (int id : {353, 354, 355, 673})
+        CHECK(IsDlgButtonChecked(GetDlgItem(shell, 288), id) == BST_CHECKED);
+    page = Category(shell, 2, 292);
+    Click(page, 241);
+    PostMessageA(shell, WM_COMMAND, IDCANCEL, 0);
+    auto discard = Find("#32770", "OpenAIM Preferences", shell);
+    CHECK(discard && GetDlgItem(discard, IDYES));
+    SendMessageA(discard, WM_COMMAND, IDYES, 0);
+    CHECK(Await([&] { return !IsWindow(shell) && IsWindowEnabled(im); }));
+    CHECK(IsWindowEnabled(GetDlgItem(im, Warn)));
+    CHECK(SetContactRule(main, 241) && !SendLine(im, "held by block all"));
+    CHECK(SendLine(room, "rooms remain usable"));
+    // The inactive Allow List still contains a name. Unblock must first
+    // ask to open Privacy, never silently restore a previous list.
+    PostMessageA(im, WM_COMMAND, Block, 0);
+    auto change = Find("#32770", "Privacy Preferences");
+    CHECK(change);
+    SendMessageA(change, WM_COMMAND, IDYES, 0);
+    shell = Find("#32770", "LocalTest's OpenAIM Preferences");
+    CHECK(shell && IsDlgButtonChecked(GetDlgItem(shell, 292), 241) == BST_CHECKED);
+    SendMessageA(shell, WM_COMMAND, IDCANCEL, 0);
+    CHECK(Await([&] { return !IsWindow(shell) && IsWindowEnabled(main); }));
+    CHECK(!IsWindowEnabled(GetDlgItem(im, Send)));
+    CHECK(SetContactRule(main, 239) && IsWindowEnabled(GetDlgItem(im, Send)));
+    CHECK(SetContactRule(main, 241)); // Sign Off must reset this rule as well.
+    return true;
+}
+
 bool Verify() {
     auto sign = Find("OpenAimSignOn");
     CHECK(sign);
@@ -415,6 +558,7 @@ bool Verify() {
     CHECK(CheckWarnings(main, im, room));
     im = Find("OpenAimImWindow", "Darkahn");
     CHECK(im);
+    CHECK(CheckPreferences(main, im, room));
     SendMessageA(main, WM_COMMAND, Away, 0);
     CHECK(Has(GetDlgItem(main, Status), "Away"));
     SendMessageA(main, WM_COMMAND, SignOff, 0);
@@ -424,6 +568,7 @@ bool Verify() {
     SendMessageA(main, WM_COMMAND, Im, 0);
     im = Find("OpenAimImWindow", "Darkahn");
     CHECK(im && SendLine(im, "new session"));
+    CHECK(!Has(GetDlgItem(im, History), "LocalTest ("));
     PostMessageA(im, WM_COMMAND, Warn, 0);
     auto prompt = Find("#32770", "Darkahn : Send Warning");
     CHECK(prompt && Has(GetDlgItem(prompt, 384), "0% to 10%"));
@@ -446,6 +591,7 @@ int main() {
     if (passed)
         std::puts("PASS Save, restart, groups only, merge, replace and reject / retained mobile group / "
                   "open IM and chat during replacement / Sign On / group, batch, cancel and mobile / "
-                  "Buddy List / IM / resize / room / Warn / Block / Unblock / Away / Sign Off / reset");
+                  "Buddy List / IM / resize / room / Warn / Block / Unblock / F3 / Privacy / fonts / "
+                  "timestamps / room order / Away / Sign Off / reset");
     return passed ? 0 : 1;
 }

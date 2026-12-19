@@ -4,6 +4,10 @@
 
 namespace classic {
 enum Id {
+    EditPreferences = 174,
+    Timestamp = 399,
+    ChatPreferences = 653,
+    ImPreferences = 1103,
     Roster = 1001,
     Status,
     Tabs,

@@ -18,8 +18,18 @@ Use the English release as the baseline. The [screen gallery and offline test st
 | Buddy Info and Away | Alt+O opens the local contact details with warning percentage. Tested Away toggle. | Original profile and Away Message editors remain open. |
 | Instant Message | Menu 101 and 5.9.3861 capture. Tested formatting, local Send, keyboard activation, resize and warning-level changes. An open IM kept its transcript and accepted new messages after replacement removed its buddy. | Remaining File, People and Insert services, exact toolbar states, buddy icons and live messaging. |
 | Send Warning | Template 142 and menu 101. Tested default Cancel, named and anonymous modes, shared percentages, numeric ICQ and self exclusions and Sign Off reset. | Simulated level changes only. Server scoring, eligibility rules and warning delivery remain unverified. |
-| Block and Unblock | Menus 101 and 103. Tested confirmation, cancellation, a retained draft, IM reopen, unaffected conversations, unblocking and Sign Off reset. | Local direct sends only. The Privacy preferences page and server block list remain open. |
+| Block and Unblock | Menus 101 and 103. Tested confirmation, cancellation, a retained draft, IM reopen, active Privacy lists and Sign Off reset. | Local direct sends only. No server block list. |
+| Preferences | Template 291 and menu 103. Tested F3, Edit Options, navigation, Apply, OK and discarding pending changes. | Three categories implemented. Category drawing, ordering and initial page are approximations. |
+| Privacy | Template 292. Tested five contact rules, name validation, active list edits, inactive list protection, retained drafts and reset. | No account-class filter, directory lookup, presence sharing or server policy. |
+| Buddy List preferences | Template 277. Tested preview, font size and row height changes. | Standard tree replaces the custom preview. Docking, event sounds and related service controls remain disabled. |
+| IM/Chat/Mobile preferences | Template 288 and menus 101 and 102. Tested IM line breaks, Tab insertion, timestamps, room ordering and selection. | No mobile forwarding, sound settings or incoming network events. |
 | Chat Room | Menu 102 and local room fixture. Tested participant selection, right-click menu, IM, Warn, Send and separate history before and after list replacement. | Layout reuses IM controls. Full room geometry, Ignore, invitations and live chat remain unverified. |
+
+## Preferences evidence
+
+The English AIMRES.DLL identifies **Edit Preferences** as menu 103 command 174 with F3. Menus 101 and 102 include File commands 1103 and 653 and timestamp command 399 with F2. [The rebuilt templates](../src/aim/preferences.rc) follow dialog 291 at 380 × 250 dialog units and 8-point MS Sans Serif. The shell retains the category list (1131), title (1132), initially disabled Apply (264), default OK and Cancel. The 300 × 215 pages follow the original field positions. Privacy uses standard list boxes for the two original custom lists (245 and 247). The separate name prompt adapts dialog 211's geometry. Its connection to Privacy in the original client is unverified.
+
+The [page captures](SCREENSHOTS.md#preferences) use built-in artwork on Wine 10 under Xvfb at 752 × 700 and 96 DPI. Keyboard and mouse checks covered F3, menu access, adding names, changing categories, size preview, multiline IM entry, Tab, Ctrl+Enter, timestamps and participant sorting. The [automated test](../tools/desktop_smoke.cpp) also checks the privacy rules against an open IM after a roster replacement, direct block changes, duplicate names, pending edits and Sign Off. The local session policy and available controls are implementation choices. Native rendering and additional categories remain open.
 
 ## Warning and block evidence
 
