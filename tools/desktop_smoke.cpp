@@ -103,6 +103,12 @@ bool CheckRoster(HWND main, HWND tree) {
 bool Launch() {
     STARTUPINFOA info{};
     info.cb = sizeof(info);
+    // Keep the child on the same desktop as the test runner.
+    char desktop[256]{};
+    DWORD bytes=0;
+    if (!GetUserObjectInformationA(GetThreadDesktop(GetCurrentThreadId()),UOI_NAME,
+                                   desktop,sizeof(desktop),&bytes)) return false;
+    info.lpDesktop=desktop;
     char cmd[] = "aim.exe --built-in";
     return CreateProcessA(".\\aim.exe", cmd, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &info, &child);
 }

@@ -1,5 +1,7 @@
 # AIM 5.9.3861 desktop checklist
 
+[Windows regression results](SCREENSHOTS.md#windows-regression-results) cover the per-user artwork dialog and selected AIM 5.9.3861 controls on an isolated Windows 11 desktop. The screenshots use Wine 10. Native rendering and high DPI still require comparison.
+
 Use the English release as the baseline. The [screen gallery and offline test steps](SCREENSHOTS.md) include the reference images, file fingerprint, artwork rules and build commands. The table distinguishes the exercised portion of each screen from outstanding work. A passing row describes one workflow. Exact visual and service parity remain open.
 
 | Screen | Evidence and exercised behavior | Remaining differences or checks |
