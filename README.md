@@ -13,13 +13,13 @@ Binary-verified clean-room reverse engineering, decompilation, and modernized C/
   - **BUCP MD5 (`0x0017`):** Verified salt `"AOL Instant Messenger (SM)"` in `CoolBucky.DLL @ 0x401542D8` and `4.8 proto.ocm @ 0x1108809C`.
   - **Legacy `ROAST` XOR (AIM `2.x` & classic ICQ UINs):** Verified 16-byte XOR table `{0xF3, 0x26, 0x81, 0xC4, ...}` in `2.x proto.ocm @ 0x11089120`.
   - **Live multi-server TCP integration tests (`test_oscar`):** Exercises BUCP MD5 Auth -> BOS Cookie Redirect -> Generic Ready -> Rate Limits -> SSI `@AOL Feedbag 1.1` roster sync -> Away Message -> bidirectional HTML ICBM -> Chat Room `0x000E` -> legacy ROAST ICQ UIN login!
-- **Ad-free classic Win32 `aim.exe`:** Dynamically loads our rebuilt `idlemon.dll` and `proto.ocm`, configures custom OSCAR host/port in-UI (`127.0.0.1:5190` for `open-oscar-server`), and strips all 2004 banner/AIM Today adware cleanly.
+- **Classic Win32 desktop.** Open `aim.exe` for the AIM 5.9-style Sign On, grouped Buddy List, instant messages and chat. Sign On opens a local preview. Use the CLI for a configured OSCAR server. [Local artwork and controls](docs/SCREENSHOTS.md) describes how to use a matching copy of `AIMRES.DLL` without installing it.
 
 ## Screenshots
 
-Live captures of our clean-room rebuilt Win32 `aim.exe` (dynamically loading our rebuilt `idlemon.dll` and `proto.ocm`) under Wine 10 + Xvfb (see [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md)):
+These captures show the offline desktop with OpenAIM artwork under Wine 10 on Xvfb. See [the reference notes and test procedure](docs/SCREENSHOTS.md).
 
-| Buddy List, Live OSCAR IM & Chat Room (`aim.exe --demo --chat`) | Classic Sign On (`aim.exe --signon`, `open-oscar-server` Ready) |
+| Buddy List, IM and Chat Room | Sign On (default) |
 |---|---|
 | ![OpenAIM Buddy List, Instant Message, and Chat Room](docs/screenshots/openaim-buddylist-im-chat.png) | ![OpenAIM Sign On Dialog](docs/screenshots/openaim-signon.png) |
 
@@ -38,7 +38,7 @@ Live captures of our clean-room rebuilt Win32 `aim.exe` (dynamically loading our
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 3-layer AIM microkernel + `.ocm` plugin bus + `COOL` (`C:\work\cool-369`) architecture and `2.x`/`4.8`/`5.9` PE inventory |
 | [docs/PROTOCOLS.md](docs/PROTOCOLS.md) | Wire-level OSCAR (`FLAP`/`SNAC`/`TLV`), BUCP MD5, legacy ROAST / ICQ UIN, Feedbag, ICBM, Chat `0x000E`, BART, and `aim:` URI spec |
 | [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md) | Reproducible binary receipts (Wise `RT_RCDATA` wrapper quirk, `idlemon.dll` disassembly, `69/69` exports, PDB paths) |
-| [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) | Live Wine 10 + Xvfb captures and reproducible capture commands |
+| [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) | Desktop captures, reference evidence, local artwork and smoke test |
 | [docs/DECOMP_STATUS.md](docs/DECOMP_STATUS.md) | Module-by-module progress and `69/69` export parity ledger |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Clean-room rules, RE workflow, and verification checklist |
 

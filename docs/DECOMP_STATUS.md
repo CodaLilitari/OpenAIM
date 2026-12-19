@@ -20,7 +20,7 @@ Export parity checker: `tools/check_export_parity.py` (**69/69 exact ordinal+nam
 | `CoolSocket.DLL` | 39,503 | 4/4 | **Decompiled & Building** | Exact parity (`@1..@4`) |
 | `CoolHttp.DLL` | 30,381 | 4/4 | **Decompiled & Building** | Exact parity (`@1..@4`) |
 | `AimCoreSvcs.DLL` | 121,295 | 4/4 | **Decompiled & Building** | Exact parity (`@1..@4`), BART & Smiley services |
-| `aim.exe` | 12,038 | 0 | **Interactive Win32 UI + Live Demo** | Buddy List, IM + BART Icons, Chat Room (`0x000E`), Sign On (`open-oscar-server` ready), loads `idlemon.dll` & `proto.ocm` |
+| `aim.exe` | 12,038 | 0 | **Interactive Win32 UI and loopback demo** | [AIM 5.9-style local preview](SCREENSHOTS.md) with Sign On, Buddy List, IM and chat. Optional user-supplied artwork. Only `--demo` starts the built-in OSCAR loopback. |
 | `openaim_cli` (host) | — | — | **Building** | Portable Linux/macOS/Windows OSCAR CLI (BUCP MD5 + ROAST / ICQ UIN) |
 | `oscore.dll` / `oscarui.dll` / `WNDUTILS.dll` | 350,246 | 1,333 | Inventoried | Phase 3 incremental C++ reconstruction |
 | `buddyui.ocm` / `ICBMUI.ocm` / `CHATUI.ocm` | 385,910 | 187 | Inventoried | Phase 3 OCM UI parity |
