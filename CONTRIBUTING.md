@@ -1,5 +1,9 @@
 # Contributing to OpenAIM
 
+## Standing GUI parity requirement
+
+Every desktop change must move the client toward the documented appearance and behavior of its exact original release. Follow the [GUI acceptance criteria](AGENTS.md) for layout, input, artwork and runtime evidence. Keep original media optional and local. Users must be able to choose their own files in a first-run window, use built-in artwork and change that choice later without a script.
+
 OpenAIM is a clean-room reverse engineering, decompilation, and modernization effort for classic **AOL Instant Messenger (AIM 2.x – 5.9.3861)** and the **OSCAR** protocol (also compatible with OSCAR-era ICQ UINs and revival servers such as `mk6i/open-oscar-server`).
 
 ## Clean-Room Rules (Non-Negotiable)
