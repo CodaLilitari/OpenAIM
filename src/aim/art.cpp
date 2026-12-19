@@ -270,7 +270,11 @@ void Button(const DRAWITEMSTRUCT &it) {
         DrawEdge(dc, &r, EDGE_SUNKEN, BF_RECT);
         OffsetRect(&r, 1, 1);
     }
-    if (LocalButton(it, r)) {
+    char label[64]{};
+    GetWindowTextA(it.hwndItem, label, sizeof(label));
+    // The optional bitmap contains its own Block caption. Do not show it for Unblock.
+    const bool unblock = id == Block && !std::strcmp(label, "Unbloc&k");
+    if (!unblock && LocalButton(it, r)) {
         if (it.itemState & ODS_FOCUS) {
             r = it.rcItem;
             InflateRect(&r, -1, -1);
@@ -278,8 +282,6 @@ void Button(const DRAWITEMSTRUCT &it) {
         }
         return;
     }
-    char label[64]{};
-    GetWindowTextA(it.hwndItem, label, sizeof(label));
     if (id == GetName || id == Forgot) {
         Text(dc, r, label, blue, 12, false, false, true);
     } else if (id >= Color && id <= Link) {
@@ -298,7 +300,7 @@ void Button(const DRAWITEMSTRUCT &it) {
     } else {
         int saved = SaveDC(dc);
         SetViewportOrgEx(dc, (r.left + r.right - 22) / 2, r.top + (id == Smile ? 0 : 3), nullptr);
-        Symbol(dc, id, text);
+        Symbol(dc, id == Direct ? static_cast<UINT>(Im) : id, text);
         RestoreDC(dc, saved);
         if (id != Smile) {
             r.top += 25;

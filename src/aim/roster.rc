@@ -1,5 +1,19 @@
 #include <windows.h>
 
+// English 5.9.3861 dialog 142. Cancel is the original default push button.
+142 DIALOGEX 0, 0, 270, 118
+STYLE DS_MODALFRAME | DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Send Warning"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LTEXT "", 384, 11, 7, 252, 39, SS_NOPREFIX
+    GROUPBOX "", -1, 28, 51, 214, 39
+    DEFPUSHBUTTON "Cancel", IDCANCEL, 146, 97, 50, 14
+    AUTOCHECKBOX "Warn &anonymously", 383, 32, 49, 75, 14
+    LTEXT "An anonymous warning omits your screen name and raises the level by a smaller amount.", 382, 37, 65, 201, 22
+    PUSHBUTTON "&Warn", IDOK, 67, 97, 50, 14
+END
+
 // Native dialog units follow English 5.9.3861 resources 109, 249 and 341.
 // All prose is written for the offline desktop.
 109 DIALOGEX 0, 0, 162, 215

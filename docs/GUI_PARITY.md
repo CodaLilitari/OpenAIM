@@ -13,9 +13,21 @@ Use the English release as the baseline. The [screen gallery and offline test st
 | Specify Mobile Number | Template 341. Tested synthetic local number and alias, both excluded from export. | Six dialing prefixes. No SMS service. |
 | Save Buddy List | Menu 103 and template 134. Verified exact groups-only output, groups with screen names, mobile exclusions, restart and refusal to overwrite. | OpenAIM text format only. No original preferences, phone records or account export. |
 | Load Buddy List | Menu 103 and template 135. Tested groups-only merge, duplicate-free full merge, replacement retaining a mobile-only group and malformed input rejection during replacement. | Check native Windows rendering and file selection. Retail file compatibility is unverified. |
-| Buddy Info and Away | Local contact details and status toggle. Away state tested in the desktop smoke test. | Original profile, warning and Away Message editors remain open. |
-| Instant Message | Menu 101 and 5.9.3861 capture. Tested formatting, local Send, keyboard activation and resize. An open IM kept its transcript and accepted new messages after replacement removed its buddy. | Remaining File, People and Insert services, exact toolbar states, buddy icons and live messaging. |
-| Chat Room | Menu 102 and local room fixture. Tested participant list, Send and separate history before and after list replacement. | Layout reuses IM controls. Full room geometry, invitations and live chat remain unverified. |
+| Buddy Info and Away | Alt+O opens the local contact details with warning percentage. Tested Away toggle. | Original profile and Away Message editors remain open. |
+| Instant Message | Menu 101 and 5.9.3861 capture. Tested formatting, local Send, keyboard activation, resize and warning-level changes. An open IM kept its transcript and accepted new messages after replacement removed its buddy. | Remaining File, People and Insert services, exact toolbar states, buddy icons and live messaging. |
+| Send Warning | Template 142 and menu 101. Tested default Cancel, named and anonymous modes, shared percentages, numeric ICQ and self exclusions and Sign Off reset. | Simulated level changes only. Server scoring, eligibility rules and warning delivery remain unverified. |
+| Block and Unblock | Menus 101 and 103. Tested confirmation, cancellation, a retained draft, IM reopen, unaffected conversations, unblocking and Sign Off reset. | Local direct sends only. The Privacy preferences page and server block list remain open. |
+| Chat Room | Menu 102 and local room fixture. Tested participant selection, right-click menu, IM, Warn, Send and separate history before and after list replacement. | Layout reuses IM controls. Full room geometry, Ignore, invitations and live chat remain unverified. |
+
+## Warning and block evidence
+
+Read-only inspection of the English AIMRES.DLL identified these resources. The [guide and captures](SCREENSHOTS.md#warning-and-blocking-a-buddy) show how the local version behaves.
+
+- **Dialog 142** uses 270 × 118 dialog units and 8-point MS Sans Serif. The [native template](../src/aim/roster.rc) follows the recorded positions of the description (384), anonymous checkbox (383), helper text (382), Warn and Cancel. The original Cancel style includes the default push button flag. OpenAIM supplies new explanatory text.
+- **Menu 101** lists Info (669, Alt+O), Warn (668) and Block (666) under People. **Menu 103** includes Block Buddy (390) and Unblock Buddy (1011). Strings 505, 526, 529, 550 and 2350 support a percentage indicator, a warning result, block confirmation, refusal to send while blocked and the target in the warning title. Strings 2063 and 2064 describe the ICQ warning restriction. The confirmation uses a Windows message box with No selected. The additional IM Unblock action, blocked row label and session lifetime are local choices.
+- **Menu 102** places People after Edit and includes Get Info (491). Strings 704, 705, 711 and 712 support a participant context menu, a warning result and the IM and Warn actions. The exact popup order and button positions are approximations.
+
+Wine 10 on a 752 × 700 Xvfb desktop at 96 DPI exercised Alt+P then W, Enter to cancel, a mouse click on Warn, Alt+A and Alt+W for an anonymous warning, and a mouse click on Block. Enter preserved a blocked draft. Alt+P then K on the selected buddy reopened the confirmation for Unblock. Sending after confirmation worked. A room warning changed the same IM from 3% to 13%. Those increments are local examples. The [smoke test](../tools/desktop_smoke.cpp) also checks that blocking leaves another buddy and the room usable and that Sign Off clears both states.
 
 ## Load and save evidence
 

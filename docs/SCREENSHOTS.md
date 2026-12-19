@@ -24,9 +24,25 @@ After artwork setup, choose a screen name or enter a numeric identifier and pres
 
 - Expand a group and double-click a buddy, or select the buddy and press Enter. Each person has a separate IM window. The Online tab counts visible people and group members. The fallback roster includes sample online, away and offline contacts.
 - List Setup edits the local roster. Use My AIM → Save Buddy List to keep a copy after exiting. Info displays local contact details. Away changes the local status. My AIM → Sign Off closes conversations and returns to Sign On.
-- Use the formatting strip, type a message and press Enter or click Send. Shift+Enter inserts a line break. The link tool inserts an HTTPS prefix or styles selected text. Expressions opens the smiley menu. Warn, Block, Games and Talk are disabled.
+- Use the formatting strip, type a message and press Enter or click Send. Shift+Enter inserts a line break. The link tool inserts an HTTPS prefix or styles selected text. Expressions opens the smiley menu. Games and Talk are disabled.
 - Chat opens the local RetroAIM room with its own transcript and participant list. Neither chat nor IM delivers typed messages to another computer. Closing a conversation discards its local edits.
 - `--chat` opens the Buddy List and room directly. `--demo` retains the existing localhost OSCAR exercise and opens the Buddy List and IM. A combined `--signon` starts at the sign-on window after any requested exercise. The CLI remains the configurable OSCAR client.
+
+## Warning and blocking a buddy
+
+| Send Warning | Block Buddy |
+| --- | --- |
+| ![Send Warning with the anonymous option checked](screenshots/openaim-warn.png) | ![Block Buddy asks for confirmation with No selected](screenshots/openaim-block.png) |
+
+1. Open an IM. Choose **People → Warn** or click the lightning bolt. The dialog previews the new percentage. Pressing Enter initially cancels. Use **Alt+A** for **Warn anonymously**, then **Alt+W** to confirm.
+2. **Block** asks for confirmation. Choosing Yes marks the buddy in the list and disables Warn and Send for that buddy. You can still edit your draft. Enter keeps it in the editor. Other conversations stay usable.
+3. Click **Unblock** in the IM or select that buddy in the Buddy List and choose **People → Unblock Buddy**. Confirm to make Send available again. The draft waits for you to send it.
+
+![A blocked contact, the retained unsent draft and a separate chat room](screenshots/openaim-blocked.png)
+
+In the chat room, select a participant for **Warn**, **IM** or **People → Get Info**. Right-click a name to open these actions. Double-click a name or press Enter on the selection to open that person's IM. A warning issued in the room updates the same person's IM and Buddy Info. You cannot warn yourself, a blocked buddy or a numeric ICQ identifier.
+
+**These are offline simulations.** A named warning adds ten percentage points. An anonymous warning omits your screen name from the notice and adds three points. The simulated level stops at 100%. There is no server scoring, rate limit or notification. Blocking prevents local direct sends. It does not hide earlier messages or prevent writing to the room. The level and block status survive closing an IM but clear on Sign Off or exit. They never go into saved Buddy List files.
 
 ## Editing the Buddy List
 

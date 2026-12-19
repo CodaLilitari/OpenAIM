@@ -13,6 +13,8 @@ Open the rebuilt desktop client. Choose **Browse** and **Use selected artwork** 
 
 To keep groups and screen names across restarts, choose **My AIM → Save Buddy List**. Restore the local text file from **My AIM → Load Buddy List**. Mobile entries and their aliases are excluded. See [the per-screen GUI parity checklist](docs/GUI_PARITY.md) for release evidence, tested actions and remaining gaps.
 
+Try [Warn, Block and Unblock](docs/SCREENSHOTS.md#warning-and-blocking-a-buddy) from an instant message. The preview keeps the warning level and block status locally until Sign Off. Nobody receives a warning or a message.
+
 ## Highlights
 - **16 standalone Win32 x86 binaries + portable CLI building cleanly** (`aim.exe` + **15 rebuilt AIM 5.9.3861 DLLs & `.ocm` plugins**, statically linked MinGW-w64 runtime + MSVC/CMake).
 - **`69/69` exact ordinal + name PE export parity** across all 15 rebuilt DLLs/OCMs (`idlemon.dll`, `chksign.dll`, `Admin.ocm`, `oscmain.ocm`, `stats.ocm`, `proto.ocm`, `CoolBucky.DLL`, `CoolBos.DLL`, `CoolPeer.DLL`, `CoolSocket.DLL`, `CoolHttp.DLL`, `CoolSos.DLL`, `AimCoreSvcs.DLL`, `AIMToday.dll`, `aimapi.dll`), audited continuously by `tools/check_export_parity.py`.

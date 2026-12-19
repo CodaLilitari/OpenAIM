@@ -31,6 +31,19 @@ bool Has(HWND window, const char *part) {
     return std::strstr(text, part) != nullptr;
 }
 
+// EndDialog can return to the sender before the child finishes updating its owner.
+template <typename Ready> bool Await(Ready ready) {
+    for (int i = 0; i < 100; ++i) {
+        if (ready()) return true;
+        Sleep(15);
+    }
+    return false;
+}
+
+bool Rows(HWND tree, unsigned count) {
+    return Await([&] { return TreeView_GetCount(tree) == count; });
+}
+
 bool MakeGroup(HWND main, const char *name) {
     PostMessageA(main, WM_COMMAND, AddGroup, 0);
     auto group = Find("#32770", "New Group");
@@ -61,11 +74,11 @@ bool CheckRoster(HWND main, HWND tree) {
     if (!group) return false;
     SendDlgItemMessageA(group, 370, WM_SETTEXT, 0, reinterpret_cast<LPARAM>("Friends"));
     SendMessageA(group, WM_COMMAND, IDOK, 0);
-    if (SendDlgItemMessageA(add, 227, CB_GETCOUNT, 0, 0) != 4) return false;
+    if (!Await([&] { return SendDlgItemMessageA(add, 227, CB_GETCOUNT, 0, 0) == 4; })) return false;
     SendMessageA(add, WM_COMMAND, IDCANCEL, 0);
     if (TreeView_GetCount(tree) != rows) return false;
 
-    if (!MakeGroup(main, "Friends") || TreeView_GetCount(tree) != rows + 1) return false;
+    if (!MakeGroup(main, "Friends") || !Rows(tree, rows + 1)) return false;
 
     PostMessageA(main, WM_COMMAND, Add, 0);
     add = Find("#32770", "Add Buddies");
@@ -75,12 +88,14 @@ bool CheckRoster(HWND main, HWND tree) {
     if (!Has(GetDlgItem(add, 721), "duplicate") || TreeView_GetCount(tree) != rows + 1) return false;
     SendDlgItemMessageA(add, 498, WM_SETTEXT, 0, reinterpret_cast<LPARAM>("Raven\r\nRain"));
     SendMessageA(add, WM_COMMAND, IDOK, 0);
-    if (TreeView_GetCount(tree) != rows + 3) return false;
+    if (!Rows(tree, rows + 3)) return false;
 
-    if (!AddTestMobile(main) || TreeView_GetCount(tree) != rows + 4) return false;
-    auto selected = TreeView_GetSelection(tree);
-    auto parent = TreeView_GetParent(tree, selected);
-    if (!parent || TreeView_GetNextSibling(tree, parent)) return false;
+    if (!AddTestMobile(main) || !Rows(tree, rows + 4)) return false;
+    if (!Await([&] {
+            auto parent = TreeView_GetParent(tree, TreeView_GetSelection(tree));
+            return parent && !TreeView_GetNextSibling(tree, parent);
+        }))
+        return false;
     SendMessageA(main, WM_COMMAND, ReturnToList, 0);
     return !IsWindowVisible(GetDlgItem(main, Add)) && IsWindowVisible(GetDlgItem(main, Im));
 }
@@ -145,7 +160,7 @@ bool CheckReplace(HWND main, HWND tree, const std::wstring &file) {
     SendMessageA(main, WM_COMMAND, Chat, 0);
     HWND room = Find("OpenAimChatRoom");
     if (!im || !room || !SendLine(im, "before IM") || !SendLine(room, "before room")) return false;
-    if (!LoadFileIntoList(main, file, LoadMode::Replace) || TreeView_GetCount(tree) != before + 2)
+    if (!LoadFileIntoList(main, file, LoadMode::Replace) || !Rows(tree, before + 2))
         return false;
     if (!Has(im, "Frost") || !SendLine(im, "after IM") || !SendLine(room, "after room") ||
         !Has(GetDlgItem(im, History), "before IM") || !Has(GetDlgItem(room, History), "before room") ||
@@ -231,9 +246,9 @@ bool CheckFiles(HWND main) {
     auto tree = GetDlgItem(main, Roster);
     auto initial = TreeView_GetCount(tree);
     auto load = [&](LoadMode mode) { return LoadFileIntoList(main, file, mode); };
-    if (!load(LoadMode::Groups) || TreeView_GetCount(tree) != initial + 1) return false;
-    if (!load(LoadMode::Merge) || TreeView_GetCount(tree) != initial + 3) return false;
-    if (!load(LoadMode::Merge) || TreeView_GetCount(tree) != initial + 3) return false;
+    if (!load(LoadMode::Groups) || !Rows(tree, initial + 1)) return false;
+    if (!load(LoadMode::Merge) || !Rows(tree, initial + 3)) return false;
+    if (!load(LoadMode::Merge) || !Rows(tree, initial + 3)) return false;
     if (!CheckReplace(main, tree, file)) return false;
     // The one new exported record should be the retained mobile-only group.
     // This also rules out a stale Temporary group or Frost entry hidden by a matching row count.
@@ -256,14 +271,98 @@ bool CheckFiles(HWND main) {
     return DeleteFileW(file.c_str()) != FALSE;
 }
 
-bool Verify() {
-#define CHECK(condition)                                                                                   \
-    do {                                                                                                   \
-        if (!(condition)) {                                                                                \
-            std::printf("FAIL %s\n", #condition);                                                          \
-            return false;                                                                                  \
-        }                                                                                                  \
+#define CHECK(condition)                                                                                \
+    do {                                                                                                \
+        if (!(condition)) {                                                                             \
+            std::printf("FAIL %s\n", #condition);                                                       \
+            return false;                                                                               \
+        }                                                                                               \
     } while (0)
+
+bool ConfirmBlock(HWND window, bool blocking, int result) {
+    PostMessageA(window, WM_COMMAND, Block, 0);
+    HWND ask = Find("#32770", blocking ? "Block Buddy" : "Unblock Buddy");
+    if (!ask) return false;
+    SendMessageA(ask, WM_COMMAND, result, 0);
+    return Await([&] { return !IsWindow(ask); });
+}
+
+bool CheckWarnings(HWND main, HWND im, HWND room) {
+    auto history = GetDlgItem(im, History);
+    auto input = GetDlgItem(im, Input);
+    auto participants = GetDlgItem(room, People);
+    auto select = [&](int index) {
+        SendMessageA(participants, LB_SETCURSEL, index, 0);
+        SendMessageA(room, WM_COMMAND, MAKEWPARAM(People, LBN_SELCHANGE),
+                     reinterpret_cast<LPARAM>(participants));
+    };
+    auto index = [&](const char *name) {
+        return static_cast<int>(
+            SendMessageA(participants, LB_FINDSTRINGEXACT, -1, reinterpret_cast<LPARAM>(name)));
+    };
+    int buddy = index("Darkahn"), second = index("Lilitari");
+    CHECK(buddy > 0 && second > 0);
+    // Never target yourself. A previous roster replacement may reorder the participants.
+    select(0);
+    CHECK(!IsWindowEnabled(GetDlgItem(room, Warn)) && !IsWindowEnabled(GetDlgItem(room, Direct)));
+    int icq = index("12345678");
+    CHECK(icq > 0);
+    select(icq);
+    CHECK(!IsWindowEnabled(GetDlgItem(room, Warn)) && IsWindowEnabled(GetDlgItem(room, Direct)));
+    select(buddy);
+    CHECK(IsWindowEnabled(GetDlgItem(room, Warn)) && IsWindowEnabled(GetDlgItem(room, Direct)));
+    PostMessageA(im, WM_COMMAND, Warn, 0);
+    auto prompt = Find("#32770", "Darkahn : Send Warning");
+    CHECK(prompt && Has(GetDlgItem(prompt, 384), "0% to 10%"));
+    CHECK(LOWORD(SendMessageA(prompt, DM_GETDEFID, 0, 0)) == IDCANCEL);
+    SendMessageA(prompt, WM_COMMAND, IDCANCEL, 0);
+    CHECK(!Has(history, "warning"));
+
+    PostMessageA(room, WM_COMMAND, Warn, 0);
+    prompt = Find("#32770", "Darkahn : Send Warning");
+    CHECK(prompt && Has(GetDlgItem(prompt, 384), "0% to 10%"));
+    SendDlgItemMessageA(prompt, 383, BM_CLICK, 0, 0);
+    CHECK(Has(GetDlgItem(prompt, 384), "0% to 3%"));
+    SendMessageA(prompt, WM_COMMAND, IDOK, 0);
+    CHECK(Await(
+        [&] { return Has(history, "Anonymous warning") && Has(GetDlgItem(room, History), "3%"); }));
+    PostMessageA(im, WM_COMMAND, Warn, 0);
+    prompt = Find("#32770", "Darkahn : Send Warning");
+    CHECK(prompt && Has(GetDlgItem(prompt, 384), "3% to 13%"));
+    SendMessageA(prompt, WM_COMMAND, IDOK, 0);
+    CHECK(Await([&] { return Has(history, "Warning from LocalTest") && Has(history, "13%"); }));
+    CHECK(!Has(GetDlgItem(room, History), "13%"));
+    SendMessageA(input, WM_SETTEXT, 0, reinterpret_cast<LPARAM>("untouched draft"));
+    CHECK(ConfirmBlock(im, true, IDNO) && IsWindowEnabled(GetDlgItem(im, Send)));
+    CHECK(ConfirmBlock(main, true, IDYES));
+    CHECK(Await([&] { return !IsWindowEnabled(GetDlgItem(room, Warn)); }));
+    CHECK(!IsWindowEnabled(GetDlgItem(im, Send)) && !IsWindowEnabled(GetDlgItem(im, Warn)));
+    CHECK(Has(GetDlgItem(im, Block), "Unbloc"));
+    SendMessageA(im, WM_COMMAND, Send, 0);
+    CHECK(Has(input, "untouched draft") && !Has(history, "untouched draft"));
+    CHECK(SendLine(room, "still a room"));
+    select(second);
+    CHECK(IsWindowEnabled(GetDlgItem(room, Warn)));
+    SendMessageA(room, WM_COMMAND, Direct, 0);
+    auto other = Find("OpenAimImWindow", "Lilitari");
+    CHECK(other && SendLine(other, "separate IM") && !Has(history, "separate IM"));
+    SendMessageA(other, WM_CLOSE, 0, 0);
+    select(buddy);
+    CHECK(ConfirmBlock(im, false, IDYES));
+    CHECK(Await([&] { return IsWindowEnabled(GetDlgItem(room, Warn)); }));
+    CHECK(IsWindowEnabled(GetDlgItem(im, Send)));
+    SendMessageA(im, WM_COMMAND, Send, 0);
+    CHECK(!Has(input, "untouched draft") && Has(history, "untouched draft"));
+    CHECK(ConfirmBlock(im, true, IDYES));
+    CHECK(Await([&] { return !IsWindowEnabled(GetDlgItem(room, Warn)); }));
+    SendMessageA(im, WM_CLOSE, 0, 0);
+    SendMessageA(room, WM_COMMAND, Direct, 0);
+    im = Find("OpenAimImWindow", "Darkahn");
+    CHECK(im && Has(GetDlgItem(im, History), "blocked") && !IsWindowEnabled(GetDlgItem(im, Warn)));
+    return true;
+}
+
+bool Verify() {
     auto sign = Find("OpenAimSignOn");
     CHECK(sign);
     CHECK(!IsWindowEnabled(GetDlgItem(sign, Password)));
@@ -307,11 +406,25 @@ bool Verify() {
     SendMessageA(room, WM_COMMAND, Send, 0);
     CHECK(Has(GetDlgItem(room, History), "room test"));
     CHECK(!Has(GetDlgItem(im, History), "room test"));
+    CHECK(CheckWarnings(main, im, room));
+    im = Find("OpenAimImWindow", "Darkahn");
+    CHECK(im);
     SendMessageA(main, WM_COMMAND, Away, 0);
     CHECK(Has(GetDlgItem(main, Status), "Away"));
     SendMessageA(main, WM_COMMAND, SignOff, 0);
     sign = Find("OpenAimSignOn");
     CHECK(sign && !IsWindow(im) && !IsWindow(room) && !IsWindowVisible(main));
+    SendMessageA(sign, WM_COMMAND, SignOn, 0);
+    SendMessageA(main, WM_COMMAND, Im, 0);
+    im = Find("OpenAimImWindow", "Darkahn");
+    CHECK(im && SendLine(im, "new session"));
+    PostMessageA(im, WM_COMMAND, Warn, 0);
+    auto prompt = Find("#32770", "Darkahn : Send Warning");
+    CHECK(prompt && Has(GetDlgItem(prompt, 384), "0% to 10%"));
+    SendMessageA(prompt, WM_COMMAND, IDCANCEL, 0);
+    SendMessageA(main, WM_COMMAND, SignOff, 0);
+    sign = Find("OpenAimSignOn");
+    CHECK(sign);
     SendMessageA(sign, WM_CLOSE, 0, 0);
     CHECK(WaitForSingleObject(child.hProcess, 5000) == WAIT_OBJECT_0);
     return true;
@@ -327,6 +440,6 @@ int main() {
     if (passed)
         std::puts("PASS Save, restart, groups only, merge, replace and reject / retained mobile group / "
                   "open IM and chat during replacement / Sign On / group, batch, cancel and mobile / "
-                  "Buddy List / IM / resize / room / Away / Sign Off");
+                  "Buddy List / IM / resize / room / Warn / Block / Unblock / Away / Sign Off / reset");
     return passed ? 0 : 1;
 }

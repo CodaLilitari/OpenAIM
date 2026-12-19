@@ -42,6 +42,8 @@ enum Id {
     Underline,
     Link,
     Smile,
+    WarningLevel,
+    Direct,
     Undo,
     Cut,
     Copy,
