@@ -44,6 +44,10 @@ bool Verify() {
     SendMessageA(sign, WM_COMMAND, SignOn, 0);
     auto main = Find("OpenAimBuddyList");
     CHECK(main && Has(main, "LocalTest"));
+    PostMessageA(main, WM_COMMAND, Artwork, 0);
+    auto artwork = Find("#32770");
+    CHECK(artwork && Has(artwork, "Artwork"));
+    SendMessageA(artwork, WM_COMMAND, IDCANCEL, 0);
     auto tree = GetDlgItem(main, Roster);
     CHECK(TreeView_GetCount(tree) >= 6);
     auto group = TreeView_GetRoot(tree);
@@ -85,7 +89,7 @@ bool Verify() {
 int main() {
     STARTUPINFOA info{};
     info.cb = sizeof(info);
-    char cmd[] = "aim.exe";
+    char cmd[] = "aim.exe --built-in";
     if (!CreateProcessA(".\\aim.exe", cmd, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &info, &child))
         return 1;
     bool passed = Verify();

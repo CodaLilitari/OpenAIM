@@ -1,5 +1,6 @@
 #pragma once
 #include <windows.h>
+#include <string>
 
 namespace classic {
 enum Id {
@@ -17,6 +18,7 @@ enum Id {
     Quit,
     About,
     Refresh,
+    Artwork,
     History = 2001,
     Input,
     Send,
@@ -58,6 +60,8 @@ void Banner(HDC dc, RECT bounds, bool small);
 void SignOnLabels(HDC dc);
 void Button(const DRAWITEMSTRUCT &item);
 HICON AppIcon();
+bool ValidateLocalArt(const std::wstring &path);
+bool LocalButton(const DRAWITEMSTRUCT &item, RECT bounds);
 void LoadLocalArt(LPCWSTR path);
 void FreeLocalArt();
 const char *ArtStatus();

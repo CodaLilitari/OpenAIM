@@ -1,8 +1,20 @@
 # The OpenAIM desktop
 
+## Choose artwork on first launch
+
+![OpenAIM artwork chooser on first launch](screenshots/openaim-artwork.png)
+
+Run `aim.exe` to open the artwork chooser.
+
+- **Use built-in artwork** starts with OpenAIM graphics. No original files are required.
+- **Use selected artwork** checks the file you browse to or enter in the path field. Choose the English AIM 5.9.3861 `AIMRES.DLL` for the original sign-on banner, two icons and 15 button designs. Leave that file outside the OpenAIM source, build and distribution folders.
+- **Decide later** continues with the built-in graphics and leaves the choice open for next time.
+
+With **Remember my choice on this PC** checked, the chooser stores the selected local file path or the built-in choice under `HKCU\Software\CodaLilitari\ClassicClients\Artwork` in the `OpenAIM-5.9.3861` value. It checks the saved file again on each ordinary launch. If the file disappears or fails validation, the chooser asks for a replacement. Use **Help → Artwork** on Sign On or the Buddy List to change the choice. Changes apply at the next launch. Choose **Reset and ask on next launch** to remove the saved preference.
+
 ## Sign On
 
-Launch `aim.exe` or `aim.exe --signon`. Choose a screen name or enter a numeric identifier and press Enter. **Sign On opens an offline preview.** No password is required or saved. The disabled password, Save password and Auto-login controls show where these settings appeared in the original. Setup explains the connection options.
+After artwork setup, choose a screen name or enter a numeric identifier and press Enter. **Sign On opens an offline preview.** No password is required or saved. The disabled password, Save password and Auto-login controls show where these settings appeared in the original. Setup explains the connection options.
 
 ![Sign On with the built-in OpenAIM design](screenshots/openaim-signon.png)
 
@@ -18,13 +30,15 @@ Launch `aim.exe` or `aim.exe --signon`. Choose a screen name or enter a numeric 
 
 ## Optional local artwork
 
-Use a matching copy of the English AIM 5.9.3861 **AIMRES.DLL** that you already have. Keep it outside the OpenAIM source, build and distribution folders. Pass its absolute local drive path when starting the program.
+The following command selects local art for a single run and bypasses the saved preference.
 
 ```powershell
 .\aim.exe --aimres "D:\My AIM files\AIMRES.DLL"
 ```
 
-The switch applies to this run only. OpenAIM reads one file into memory and checks the entire buffer before decoding. It never loads the file as code, starts an installer, writes extracted files, searches for installations or downloads missing art. Help → About OpenAIM reports which artwork is in use. Missing, mismatched or undecodable input selects the built-in artwork. A drive-letter path on a fixed, removable or optical drive is required.
+Use `aim.exe --built-in` to bypass the chooser and saved preference for a single run. The `--demo` and `--chat` modes also bypass the chooser. The `--aimres` option falls back to built-in graphics for missing, mismatched or undecodable input. The Buddy List’s Help → About OpenAIM reports which artwork is active.
+
+OpenAIM checks the entire file buffer before decoding the selected images in memory. It never loads the file as code, starts an installer, writes extracted files, searches for installations or downloads missing art. A drive-letter path on a fixed, removable or optical drive is required.
 
 | Source | Expected value |
 | --- | --- |
@@ -32,8 +46,12 @@ The switch applies to this run only. OpenAIM reads one file into memory and chec
 | SHA-256 | `c3d84c453a75b0cd007ba4a964a29eefce5088917d6a4effec2f02d0ecae43f1` |
 | GIFDATA 103 | 190 × 150 sign-on banner, 7,430 bytes at file offset `0x43c50` |
 | RT_ICON 6 and 8 | 16 × 16 window icon and 32 × 32 buddy banner badge, at `0x53800` and `0x54050` |
+| RT_BITMAP, Sign On | Sign On 126/132, Setup 127/133, Help 128/134 |
+| RT_BITMAP, Buddy List | IM 110/112, Chat 137/192, Info 113/115, Away 260/266, Setup 277/278 |
+| RT_BITMAP, List Setup | Add Buddy 101/103, Delete 107/109 |
+| RT_BITMAP, conversations | Send 148/150, Expressions 338/339, Warn 151, Block 154, Games 303 |
 
-Only these three resources are used. Keep the original file and images derived from it out of commits and packages. Both screenshots here use the original OpenAIM drawings.
+The bitmap pairs identify normal and pressed faces from the English client. The disabled controls reuse their normal image with gray colors. The loader replaces the magenta background with the Windows button color. [The resource map](../src/aim/local_art.cpp) lists the exact file offsets. Keep the original file and images derived from it out of commits and packages. The screenshots here contain no retail artwork.
 
 ## Evidence and limits
 
@@ -55,10 +73,16 @@ export WINEPREFIX="$HOME/openaim-test-prefix"
 timeout 60s xvfb-run -a wine smoke.exe
 ```
 
-The MinGW-w64 x86 build passed the offline smoke test under Wine 10 on Xvfb. It checked sign-on, password controls, buddy selection, sending a message, IM resize, separate chat history, Away, Sign Off and exit. The screenshots came from a 752 × 700 virtual desktop using the built-in art. For the second image, open Darkahn, send two messages with the second in blue, open Chat and send one room message. The artwork check separately verified the banner color with the matching input and the clean-room fallback with a same-sized invalid file. The OSCAR network exercise was not run for these captures.
+The MinGW-w64 x86 build passed the offline smoke test under Wine 10 on Xvfb. It used `--built-in` and checked sign-on, password controls, opening and cancelling the Buddy List artwork dialog, buddy selection, sending a message, IM resize, separate chat history, Away, Sign Off and exit. The screenshots came from a 752 × 700 virtual desktop using the built-in art. For the conversation image, open Darkahn, send two messages with the second in blue, open Chat and send one room message. The OSCAR network exercise was not run for these captures.
+
+Separate Wine checks used an isolated profile and supplied full paths through the chooser’s text field. The chooser rejected an invalid file of the correct size, accepted the matching file, remembered that selection on relaunch, switched to built-in artwork on the next launch and cleared the preference on request. A separate Wine test of the chooser with a dummy file exercised the Win32 Browse dialog. Cancel returned to the empty field and Open passed the exact local path back to the chooser. An interactive native Windows run remains unverified. An independent check compared position-weighted color sums from the Win32 renderer against the PE bitmap data decoded with Pillow. All 30 normal and pressed samples matched after accounting for the button background. This comparison covered the bitmap renderer, not the disabled-state styling or exact window geometry.
 
 ## Architecture
 
 ![Four-layer OpenAIM architecture](screenshots/architecture-graph.png)
 
 The [diagram source](diagrams/architecture.dot) is available separately.
+
+### Artwork setup regression test
+
+Build the optional Win32 target `test_art_setup` and run `test_art_setup.exe` on an isolated desktop. It uses a temporary test preference and a simulated source to exercise the real dialog, including deferred setup, one-session use, mismatch handling, saved choices, default focus, cancellation, missing files and reset. It does not open the system picker or verify original image decoding.

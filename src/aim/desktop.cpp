@@ -2,6 +2,7 @@
 #define NOMINMAX
 #include "art.h"
 #include "desktop.h"
+#include "art_setup.h"
 #include <commctrl.h>
 #include <richedit.h>
 #include <algorithm>
@@ -74,6 +75,14 @@ std::string Name(HWND control) {
     return start == std::string::npos ? "" : value.substr(start, value.find_last_not_of(" \t") - start + 1);
 }
 
+std::wstring ChooseArtwork(HWND owner = nullptr) {
+    auto selected = art_setup::choose(
+        owner, L"OpenAIM-5.9.3861", L"AIM 5.9.3861",
+        L"Use AIMRES.DLL from English AIM 5.9.3861 for its Sign On banner, icons and toolbar buttons.",
+        {{L"AIMRES.DLL", L"*.dll", ValidateLocalArt}}, owner != nullptr);
+    return selected.front();
+}
+
 void ShowContacts() {
     SetWindowTextA(ui.buddy, (ui.data->myScreenName + "'s Buddy List").c_str());
     Display(ui.buddy, Roster);
@@ -128,7 +137,20 @@ LRESULT CALLBACK SignOnProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     SetDlgItemTextA(hwnd, ScreenName, "");
                     SetFocus(GetDlgItem(hwnd, ScreenName));
                     return 0;
-                case Help:
+                case Help: {
+                    RECT button{};
+                    GetWindowRect(GetDlgItem(hwnd, Help), &button);
+                    HMENU menu = CreatePopupMenu();
+                    AppendMenuA(menu, MF_STRING, Forgot, "Sign On &Help");
+                    AppendMenuA(menu, MF_STRING, Artwork, "Art&work...");
+                    TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_BOTTOMALIGN, button.left, button.top, 0, hwnd,
+                                   nullptr);
+                    DestroyMenu(menu);
+                    return 0;
+                }
+                case Artwork:
+                    ChooseArtwork(hwnd);
+                    return 0;
                 case Forgot:
                     MessageBoxA(hwnd,
                                 "Enter a screen name or ICQ number to preview your Buddy List.\n"
@@ -139,7 +161,8 @@ LRESULT CALLBACK SignOnProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     MessageBoxA(
                         hwnd,
                         "Offline preview\n\nSign On opens a local Buddy List. Password saving and "
-                        "Auto-login are unavailable.\n\nUse openaim_cli for a configured OSCAR server.",
+                        "Auto-login are unavailable.\n\nUse openaim_cli for a configured OSCAR server."
+                        "\n\nTo change artwork, open Help > Artwork on the Buddy List.",
                         "OpenAIM Setup", MB_ICONINFORMATION);
                     return 0;
                 case SignOn:
@@ -279,7 +302,9 @@ HMENU BuddyMenu() {
     AppendMenuA(people, MF_STRING, Chat, "Join &Chat Room...");
     AppendMenuA(people, MF_STRING, Info, "Get Buddy &Info...");
     AppendMenuA(people, MF_STRING, Setup, "&List Setup");
-    AppendMenuA(Submenu(bar, "&Help"), MF_STRING, About, "&About OpenAIM...");
+    auto help = Submenu(bar, "&Help");
+    AppendMenuA(help, MF_STRING, Artwork, "Art&work...");
+    AppendMenuA(help, MF_STRING, About, "&About OpenAIM...");
     return bar;
 }
 
@@ -464,6 +489,9 @@ LRESULT CALLBACK BuddyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     }
                     return 0;
                 }
+                case Artwork:
+                    ChooseArtwork(hwnd);
+                    return 0;
                 case About: {
                     std::string text =
                         "OpenAIM 5.9.3861\nLocal preview. Messages stay on this computer.\n\n";
@@ -891,6 +919,10 @@ int RunDesktop(Desktop &data, int show) {
     ui.font = Font(12);
     ui.awayFont = Font(12, false, true);
     ui.groupFont = Font(13, true);
+    if (data.chooseArtwork) {
+        auto path = ChooseArtwork();
+        if (!path.empty()) data.artPath = path;
+    }
     if (data.artPath) LoadLocalArt(data.artPath->c_str());
     HICON icon = LocalIcon() ? LocalIcon() : AppIcon();
     WNDCLASSEXA wc{};

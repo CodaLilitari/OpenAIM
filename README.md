@@ -5,6 +5,12 @@
 
 Binary-verified clean-room reverse engineering, decompilation, and modernized C/C++ restoration of classic **AOL Instant Messenger (`AIM 5.9.3861`, plus `4.8.2790` & `2.x` lineage)** with a portable **OSCAR (`FLAP`/`SNAC`/`TLV`)** protocol engine ready for [mk6i/open-oscar-server](https://github.com/mk6i/open-oscar-server) and OSCAR-era **ICQ UINs** — ad-free, standalone, and requiring zero binary patching.
 
+## First launch
+
+Open the rebuilt desktop client. Choose **Browse** and **Use selected artwork** to read matching files from your own copy, **Use built-in artwork** to continue without them, or **Decide later**. Revisit **Help → Artwork** to change the next launch or reset the saved choice. No script is required. [See supported files and screenshots](docs/SCREENSHOTS.md).
+
+**For contributors** — [Release-specific GUI parity](AGENTS.md) is a standing requirement. Document the original screen, verify the running client and identify remaining differences.
+
 ## Highlights
 - **16 standalone Win32 x86 binaries + portable CLI building cleanly** (`aim.exe` + **15 rebuilt AIM 5.9.3861 DLLs & `.ocm` plugins**, statically linked MinGW-w64 runtime + MSVC/CMake).
 - **`69/69` exact ordinal + name PE export parity** across all 15 rebuilt DLLs/OCMs (`idlemon.dll`, `chksign.dll`, `Admin.ocm`, `oscmain.ocm`, `stats.ocm`, `proto.ocm`, `CoolBucky.DLL`, `CoolBos.DLL`, `CoolPeer.DLL`, `CoolSocket.DLL`, `CoolHttp.DLL`, `CoolSos.DLL`, `AimCoreSvcs.DLL`, `AIMToday.dll`, `aimapi.dll`), audited continuously by `tools/check_export_parity.py`.

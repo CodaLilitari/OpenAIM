@@ -256,6 +256,14 @@ void Button(const DRAWITEMSTRUCT &it) {
         DrawEdge(dc, &r, EDGE_SUNKEN, BF_RECT);
         OffsetRect(&r, 1, 1);
     }
+    if (LocalButton(it, r)) {
+        if (it.itemState & ODS_FOCUS) {
+            r = it.rcItem;
+            InflateRect(&r, -1, -1);
+            DrawFocusRect(dc, &r);
+        }
+        return;
+    }
     char label[64]{};
     GetWindowTextA(it.hwndItem, label, sizeof(label));
     if (id == GetName || id == Forgot) {

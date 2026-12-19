@@ -16,6 +16,7 @@ struct Desktop {
     std::vector<std::string> imLines;
     std::vector<std::string> chatLines;
     std::optional<std::wstring> artPath;
+    bool chooseArtwork = false;
     bool openSignOn = false;
     bool openChat = false;
     bool openIm = false;

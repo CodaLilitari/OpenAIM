@@ -210,17 +210,21 @@ void UnloadLocalAimModules() {
 } // namespace
 
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int show) {
-    bool demo=false;
-    int argc=0;
-    auto argv=CommandLineToArgvW(GetCommandLineW(),&argc);
-    for (int i=1; argv && i<argc; ++i) {
-        if (!lstrcmpiW(argv[i],L"--aimres")) {
-            g_aim.artPath = i+1<argc ? argv[++i] : L"";
-        } else if (!lstrcmpiW(argv[i],L"--demo")) demo=true;
-        else if (!lstrcmpiW(argv[i],L"--signon")) g_aim.openSignOn=true;
-        else if (!lstrcmpiW(argv[i],L"--chat")) g_aim.openChat=true;
+    bool demo = false;
+    bool builtIn = false;
+    int argc = 0;
+    auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    for (int i = 1; argv && i < argc; ++i) {
+        if (!lstrcmpiW(argv[i], L"--aimres")) {
+            g_aim.artPath = i + 1 < argc ? argv[++i] : L"";
+        } else if (!lstrcmpiW(argv[i], L"--built-in")) builtIn = true;
+        else if (!lstrcmpiW(argv[i], L"--demo")) demo = true;
+        else if (!lstrcmpiW(argv[i], L"--signon")) g_aim.openSignOn = true;
+        else if (!lstrcmpiW(argv[i], L"--chat")) g_aim.openChat = true;
     }
     LocalFree(argv);
+    if (builtIn) g_aim.artPath.reset();
+    g_aim.chooseArtwork = !builtIn && !demo && !g_aim.openChat && !g_aim.artPath;
     g_aim.openIm = demo;
     if (!demo && !g_aim.openChat) g_aim.openSignOn = true;
     WSADATA wsa{};
