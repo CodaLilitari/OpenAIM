@@ -34,6 +34,8 @@ constexpr ButtonFace kButtons[] = {
     {Away, 0xdbd98, 0xde3d0},         // 260, 266
     {Setup, 0xee1b0, 0xeeaa0},        // 277, 278
     {Add, 0x7c268, 0x7d5d0},          // 101, 103
+    {Mobile, 0x7ff80, 0x80f60},       // 289, 291
+    {AddGroup, 0x7df78, 0x7f4f8},     // 104, 106
     {Remove, 0x81710, 0x82440},       // 107, 109
     {Send, 0x9a400, 0x9bab0},         // 148, 150
     {Warn, 0x9f358, 0x9f358},         // 151
@@ -55,12 +57,17 @@ bool DecodeFace(const std::vector<BYTE> &file, size_t offset, FacePixels &face) 
     if (offset + sizeof(h) > file.size()) return false;
     std::memcpy(&h, file.data() + offset, sizeof(h));
     if (h.biClrUsed == 0) h.biClrUsed = 256; // Full 8-bit palette.
-    if (h.biSize != sizeof(h) || h.biPlanes != 1 || h.biBitCount != 8 || h.biCompression != BI_RGB ||
-        h.biClrUsed > 256 || h.biWidth <= 0 || h.biWidth > 80 || h.biHeight <= 0 || h.biHeight > 40)
+    if (h.biSize != sizeof(h) || h.biPlanes != 1 || h.biBitCount != 8 ||
+        (h.biCompression != BI_RGB && h.biCompression != BI_RLE8) || h.biClrUsed > 256 || h.biWidth <= 0 ||
+        h.biWidth > 80 || h.biHeight <= 0 || h.biHeight > 40)
         return false;
     size_t palette = h.biClrUsed * sizeof(RGBQUAD);
     size_t start = offset + sizeof(h) + palette;
-    h.biSizeImage = ((h.biWidth + 3) & ~3) * h.biHeight;
+    // Mobile uses an RLE8 stream. Its declared length is already the compressed size.
+    if (h.biCompression == BI_RGB)
+        h.biSizeImage = ((h.biWidth + 3) & ~3) * h.biHeight;
+    else if (h.biSizeImage != 890)
+        return false;
     if (start + h.biSizeImage > file.size()) return false;
     std::memcpy(face.colors, file.data() + offset + sizeof(h), palette);
     face.bits.assign(file.begin() + start, file.begin() + start + h.biSizeImage);

@@ -10,6 +10,8 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <sstream>
+#include <utility>
 
 namespace {
 using namespace classic;
@@ -18,11 +20,12 @@ struct Contact {
     std::string name, group;
     bool online = true;
     bool away = false;
+    std::string mobile{};
 };
 
 struct Ui {
     Desktop *data = nullptr;
-    HTREEITEM pending = nullptr;
+    std::vector<std::string> groups{"Buddies", "Family", "Co-Workers"};
     HWND buddy = nullptr, signOn = nullptr, room = nullptr;
     std::map<std::string, HWND> ims;
     std::vector<Contact> contacts;
@@ -226,9 +229,7 @@ void Populate(HWND hwnd) {
     auto tree = GetDlgItem(hwnd, Roster);
     bool editing = Editing(hwnd);
     TreeView_DeleteAllItems(tree);
-    std::vector<std::string> groups{"Buddies", "Family", "Co-Workers"};
-    for (auto &c : ui.contacts)
-        if (std::find(groups.begin(), groups.end(), c.group) == groups.end()) groups.push_back(c.group);
+    auto groups = ui.groups;
     if (!editing) groups.emplace_back("Offline");
     for (auto &group : groups) {
         bool offline = !editing && group == "Offline";
@@ -251,9 +252,170 @@ void Populate(HWND hwnd) {
     TreeView_SelectItem(tree, TreeView_GetRoot(tree));
     for (int id : {Im, Chat, Info, Away, Setup})
         ShowWindow(GetDlgItem(hwnd, id), editing ? SW_HIDE : SW_SHOW);
-    for (int id : {Add, Remove})
+    for (int id : {Add, Mobile, AddGroup, Remove, ReturnToList})
         ShowWindow(GetDlgItem(hwnd, id), editing ? SW_SHOW : SW_HIDE);
-    SetDlgItemTextA(hwnd, Status, editing ? "Changes last until exit" : ui.away ? "Away" : "Available");
+    ShowWindow(GetDlgItem(hwnd, Status), editing ? SW_HIDE : SW_SHOW);
+    SetDlgItemTextA(hwnd, Status, ui.away ? "Away" : "Available");
+}
+
+// Stage an entire dialog transaction, including any nested New Group dialogs.
+// Cancelling the outer dialog must leave the visible list untouched.
+struct RosterEdit {
+    std::vector<std::string> groups;
+    size_t group = 0;
+    std::vector<Contact> additions;
+};
+
+bool SameName(const std::string &a, const std::string &b) {
+    return lstrcmpiA(a.c_str(), b.c_str()) == 0;
+}
+
+bool NewContact(RosterEdit &edit, const std::string &name, const std::string &mobile = {}) {
+    auto duplicate = [&](const Contact &c) {
+        return SameName(name, c.name) || (!mobile.empty() && mobile == c.mobile);
+    };
+    if (name.empty() || name.size() > 32 ||
+        std::any_of(ui.contacts.begin(), ui.contacts.end(), duplicate) ||
+        std::any_of(edit.additions.begin(), edit.additions.end(), duplicate))
+        return false;
+    edit.additions.push_back({name, edit.groups[edit.group], true, false, mobile});
+    return true;
+}
+
+struct Country {
+    const char *label, *prefix;
+};
+constexpr Country countries[] = {{"United States / Canada (+1)", "+1"},
+                                 {"United Kingdom (+44)", "+44"},
+                                 {"Australia (+61)", "+61"},
+                                 {"France (+33)", "+33"},
+                                 {"Germany (+49)", "+49"},
+                                 {"Japan (+81)", "+81"}};
+
+INT_PTR CALLBACK RosterDialog(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_INITDIALOG) {
+        SetWindowLongPtrA(hwnd, DWLP_USER, lp);
+        auto &edit = *reinterpret_cast<RosterEdit *>(lp);
+        if (GetDlgItem(hwnd, 370)) {
+            SendDlgItemMessageA(hwnd, 370, EM_SETLIMITTEXT, 32, 0);
+        } else if (GetDlgItem(hwnd, 498)) {
+            SendDlgItemMessageA(hwnd, 720, STM_SETICON, GetClassLongPtrA(ui.buddy, GCLP_HICON), 0);
+            for (auto &group : edit.groups)
+                SendDlgItemMessageA(hwnd, 227, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(group.c_str()));
+            SendDlgItemMessageA(hwnd, 227, CB_SETCURSEL, edit.group, 0);
+            SendDlgItemMessageA(hwnd, 498, EM_SETLIMITTEXT, 4096, 0);
+            SetFocus(GetDlgItem(hwnd, 498));
+            return FALSE;
+        } else {
+            for (auto &country : countries)
+                SendDlgItemMessageA(hwnd, 109, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(country.label));
+            SendDlgItemMessageA(hwnd, 109, CB_SETCURSEL, 0, 0);
+            SendDlgItemMessageA(hwnd, 1693, EM_SETLIMITTEXT, 14, 0);
+            SendDlgItemMessageA(hwnd, 1702, EM_SETLIMITTEXT, 32, 0);
+        }
+        return TRUE;
+    }
+    if (msg == WM_CLOSE || (msg == WM_COMMAND && LOWORD(wp) == IDCANCEL)) {
+        EndDialog(hwnd, IDCANCEL);
+        return TRUE;
+    }
+    if (msg != WM_COMMAND) return FALSE;
+    auto &edit = *reinterpret_cast<RosterEdit *>(GetWindowLongPtrA(hwnd, DWLP_USER));
+    if (LOWORD(wp) == 551) {
+        if (DialogBoxParamA(GetModuleHandleA(nullptr), MAKEINTRESOURCEA(249), hwnd, RosterDialog,
+                            reinterpret_cast<LPARAM>(&edit)) == IDOK) {
+            SendDlgItemMessageA(hwnd, 227, CB_ADDSTRING, 0,
+                                reinterpret_cast<LPARAM>(edit.groups.back().c_str()));
+            SendDlgItemMessageA(hwnd, 227, CB_SETCURSEL, edit.group, 0);
+            SetFocus(GetDlgItem(hwnd, 498));
+        }
+        return TRUE;
+    }
+    if (LOWORD(wp) != IDOK) return FALSE;
+    edit.additions.clear();
+    if (GetDlgItem(hwnd, 370)) {
+        auto group = Name(GetDlgItem(hwnd, 370));
+        if (group.empty() || SameName(group, "Offline") ||
+            std::any_of(edit.groups.begin(), edit.groups.end(),
+                        [&](const auto &s) { return SameName(s, group); })) {
+            MessageBoxA(hwnd, "Enter a new group name. Offline is reserved.", "New Group",
+                        MB_ICONINFORMATION);
+            SetFocus(GetDlgItem(hwnd, 370));
+            return TRUE;
+        }
+        edit.group = edit.groups.size();
+        edit.groups.push_back(group);
+    } else if (GetDlgItem(hwnd, 498)) {
+        auto selected = SendDlgItemMessageA(hwnd, 227, CB_GETCURSEL, 0, 0);
+        if (selected == CB_ERR) return TRUE;
+        edit.group = static_cast<size_t>(selected);
+        char buffer[4097]{};
+        GetDlgItemTextA(hwnd, 498, buffer, sizeof(buffer));
+        std::istringstream input(buffer);
+        std::string line;
+        while (std::getline(input, line)) {
+            size_t begin = line.find_first_not_of(" \t\r");
+            if (begin == std::string::npos) continue;
+            auto name = line.substr(begin, line.find_last_not_of(" \t\r") - begin + 1);
+            if (!NewContact(edit, name)) {
+                SetDlgItemTextA(hwnd, 721, "Check for duplicate names or names longer than 32 characters.");
+                SetFocus(GetDlgItem(hwnd, 498));
+                return TRUE;
+            }
+        }
+        if (edit.additions.empty()) {
+            SetDlgItemTextA(hwnd, 721, "Enter at least one screen name.");
+            SetFocus(GetDlgItem(hwnd, 498));
+            return TRUE;
+        }
+    } else {
+        auto selected = SendDlgItemMessageA(hwnd, 109, CB_GETCURSEL, 0, 0);
+        if (selected == CB_ERR) return TRUE;
+        auto digits = Name(GetDlgItem(hwnd, 1693));
+        auto alias = Name(GetDlgItem(hwnd, 1702));
+        auto phone = countries[selected].prefix + digits;
+        if (digits.empty() || digits.find_first_not_of("0123456789") != std::string::npos ||
+            phone.size() > 16 || !NewContact(edit, alias.empty() ? phone : alias, phone)) {
+            MessageBoxA(hwnd, "Enter a number using digits only. The number and display name must be new.",
+                        "Specify Mobile Number", MB_ICONINFORMATION);
+            SetFocus(GetDlgItem(hwnd, 1693));
+            return TRUE;
+        }
+    }
+    EndDialog(hwnd, IDOK);
+    return TRUE;
+}
+
+size_t GroupIndex(HWND tree, HTREEITEM item) {
+    if (auto parent = TreeView_GetParent(tree, item)) item = parent;
+    size_t index = 0;
+    for (auto row = TreeView_GetRoot(tree); row && row != item; row = TreeView_GetNextSibling(tree, row))
+        ++index;
+    return index;
+}
+
+void EditRoster(HWND hwnd, int command) {
+    HWND tree = GetDlgItem(hwnd, Roster);
+    RosterEdit edit{ui.groups, GroupIndex(tree, TreeView_GetSelection(tree)), {}};
+    if (edit.group >= edit.groups.size()) edit.group = 0;
+    int dialog = command == Add ? 109 : command == Mobile ? 341 : 249;
+    if (DialogBoxParamA(GetModuleHandleA(nullptr), MAKEINTRESOURCEA(dialog), hwnd, RosterDialog,
+                        reinterpret_cast<LPARAM>(&edit)) != IDOK)
+        return;
+    ui.groups = std::move(edit.groups);
+    ui.contacts.insert(ui.contacts.end(), edit.additions.begin(), edit.additions.end());
+    Populate(hwnd);
+    auto row = TreeView_GetRoot(tree);
+    for (size_t i = 0; i < edit.group && row; ++i)
+        row = TreeView_GetNextSibling(tree, row);
+    if (!edit.additions.empty()) {
+        row = TreeView_GetChild(tree, row);
+        while (row && TreeView_GetNextSibling(tree, row))
+            row = TreeView_GetNextSibling(tree, row);
+    }
+    TreeView_SelectItem(tree, row);
+    TreeView_EnsureVisible(tree, row);
+    SetFocus(tree);
 }
 
 void MessageWindow(const std::string &name, bool chat = false);
@@ -264,7 +426,19 @@ void BuddyAction(HWND hwnd, int command) {
         HWND tree = GetDlgItem(hwnd, Roster);
         auto item = TreeView_GetSelection(tree);
         auto child = TreeView_GetChild(tree, item);
-        if (!child || command == Remove) {
+        if (command == Remove) {
+            auto group = GroupIndex(tree, item);
+            if (child || group < 3 || group >= ui.groups.size()) {
+                MessageBoxA(hwnd, "Select a buddy or an empty group you created.", "List Setup",
+                            MB_ICONINFORMATION);
+            } else if (MessageBoxA(hwnd, ("Delete the group " + ui.groups[group] + "?").c_str(),
+                                   "List Setup", MB_YESNO | MB_DEFBUTTON2) == IDYES) {
+                ui.groups.erase(ui.groups.begin() + group);
+                Populate(hwnd);
+            }
+            return;
+        }
+        if (!child) {
             MessageBeep(MB_ICONEXCLAMATION);
             return;
         }
@@ -278,6 +452,7 @@ void BuddyAction(HWND hwnd, int command) {
                            (!c.online ? "Offline"
                             : c.away  ? "Away"
                                       : "Online");
+        if (!c.mobile.empty()) text += "\n" + c.mobile + " (local only)";
         MessageBoxA(hwnd, text.c_str(), "Buddy Info", MB_ICONINFORMATION);
     } else if (command == Remove) {
         if (MessageBoxA(hwnd, ("Remove " + c.name + " from the local list?").c_str(), "List Setup",
@@ -302,6 +477,7 @@ HMENU BuddyMenu() {
     AppendMenuA(people, MF_STRING, Chat, "Join &Chat Room...");
     AppendMenuA(people, MF_STRING, Info, "Get Buddy &Info...");
     AppendMenuA(people, MF_STRING, Setup, "&List Setup");
+    AppendMenuA(people, MF_STRING, Add, "&Add Buddy...");
     auto help = Submenu(bar, "&Help");
     AppendMenuA(help, MF_STRING, Artwork, "Art&work...");
     AppendMenuA(help, MF_STRING, About, "&About OpenAIM...");
@@ -317,8 +493,12 @@ void LayoutBuddy(HWND hwnd, int w, int h) {
         Move(hwnd, id, n * w / 5, h - 46, (n + 1) * w / 5 - n * w / 5, 44);
         ++n;
     }
-    Move(hwnd, Add, 3, h - 46, w / 2 - 3, 44);
-    Move(hwnd, Remove, w / 2, h - 46, w / 2 - 3, 44);
+    n = 0;
+    for (int id : {Add, Mobile, AddGroup, Remove}) {
+        Move(hwnd, id, n * w / 4, h - 66, (n + 1) * w / 4 - n * w / 4, 40);
+        ++n;
+    }
+    Move(hwnd, ReturnToList, (w - 140) / 2, h - 25, 140, 23);
 }
 
 LRESULT Notify(HWND hwnd, NMHDR *event) {
@@ -334,29 +514,6 @@ LRESULT Notify(HWND hwnd, NMHDR *event) {
             ScreenToClient(tree, &hit.pt);
             if (Index(tree, TreeView_HitTest(tree, &hit)) >= 0) BuddyAction(hwnd, Im);
             break;
-        }
-        case TVN_BEGINLABELEDITA:
-            if (!Editing(hwnd) || !ui.pending ||
-                reinterpret_cast<NMTVDISPINFOA *>(event)->item.hItem != ui.pending)
-                return TRUE;
-            SendMessageA(TreeView_GetEditControl(tree), EM_LIMITTEXT, 32, 0);
-            return FALSE;
-        case TVN_ENDLABELEDITA: {
-            auto &row = reinterpret_cast<NMTVDISPINFOA *>(event)->item;
-            if (row.hItem != ui.pending) return FALSE;
-            ui.pending = nullptr;
-            if (row.pszText && row.pszText[0]) {
-                std::string name(row.pszText);
-                auto found = std::find_if(ui.contacts.begin(), ui.contacts.end(), [&](const Contact &c) {
-                    return !lstrcmpiA(c.name.c_str(), name.c_str());
-                });
-                if (found == ui.contacts.end() && name.find_first_not_of(' ') != std::string::npos)
-                    ui.contacts.push_back({name, "Buddies"});
-                else
-                    MessageBeep(MB_ICONEXCLAMATION);
-            }
-            PostMessageA(hwnd, WM_COMMAND, Refresh, 0);
-            return FALSE;
         }
         case NM_CUSTOMDRAW: {
             if (event->hwndFrom != tree) break;
@@ -413,10 +570,9 @@ LRESULT CALLBACK BuddyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             TabCtrl_InsertItem(tabs, 0, &tab);
             tab.pszText = const_cast<char *>("List Setup");
             TabCtrl_InsertItem(tabs, 1, &tab);
-            auto tree =
-                Control(hwnd, Roster, WC_TREEVIEWA, "",
-                        TVS_HASBUTTONS | TVS_LINESATROOT | TVS_SHOWSELALWAYS | TVS_EDITLABELS | WS_TABSTOP,
-                        0, 0, 0, 0, WS_EX_CLIENTEDGE);
+            auto tree = Control(hwnd, Roster, WC_TREEVIEWA, "",
+                                TVS_HASBUTTONS | TVS_LINESATROOT | TVS_SHOWSELALWAYS | WS_TABSTOP, 0, 0, 0,
+                                0, WS_EX_CLIENTEDGE);
             TreeView_SetItemHeight(tree, 17);
             Control(hwnd, Status, "STATIC", "", SS_CENTER | SS_CENTERIMAGE | SS_SUNKEN);
             Action(hwnd, Im, "&IM");
@@ -425,12 +581,15 @@ LRESULT CALLBACK BuddyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             Action(hwnd, Away, "&Away");
             Action(hwnd, Setup, "Se&tup");
             Action(hwnd, Add, "&Add Buddy");
-            Action(hwnd, Remove, "&Remove Buddy");
+            Action(hwnd, Mobile, "&Mobile");
+            Action(hwnd, AddGroup, "&Group");
+            Action(hwnd, Remove, "&Delete");
+            Control(hwnd, ReturnToList, "BUTTON", "&Return to Buddy List", BS_PUSHBUTTON | WS_TABSTOP);
             Populate(hwnd);
             return 0;
         }
         case WM_GETMINMAXINFO:
-            reinterpret_cast<MINMAXINFO *>(lp)->ptMinTrackSize = {212, 302};
+            reinterpret_cast<MINMAXINFO *>(lp)->ptMinTrackSize = {230, 302};
             return 0;
         case WM_SIZE:
             if (wp != SIZE_MINIMIZED) LayoutBuddy(hwnd, LOWORD(lp), HIWORD(lp));
@@ -474,21 +633,16 @@ LRESULT CALLBACK BuddyProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     TabCtrl_SetCurSel(GetDlgItem(hwnd, Tabs), !Editing(hwnd));
                     Populate(hwnd);
                     return 0;
-                case Refresh:
+                case ReturnToList:
+                    TabCtrl_SetCurSel(GetDlgItem(hwnd, Tabs), 0);
                     Populate(hwnd);
+                    SetFocus(GetDlgItem(hwnd, Roster));
                     return 0;
-                case Add: {
-                    HWND tree = GetDlgItem(hwnd, Roster);
-                    auto item = AddRow(tree, TreeView_GetRoot(tree), "");
-                    TreeView_SelectItem(tree, item);
-                    SetFocus(tree);
-                    ui.pending = item;
-                    if (!TreeView_EditLabel(tree, item)) {
-                        ui.pending = nullptr;
-                        Populate(hwnd);
-                    }
+                case Add:
+                case AddGroup:
+                case Mobile:
+                    EditRoster(hwnd, LOWORD(wp));
                     return 0;
-                }
                 case Artwork:
                     ChooseArtwork(hwnd);
                     return 0;
@@ -869,6 +1023,9 @@ void SeedContacts() {
                        {"12345678", "Co-Workers"}};
     ui.contacts.push_back({"Muse", "Buddies", false});
     ui.contacts.push_back({"Red", "Family", false});
+    for (auto &c : ui.contacts)
+        if (std::find(ui.groups.begin(), ui.groups.end(), c.group) == ui.groups.end())
+            ui.groups.push_back(c.group);
 }
 
 bool Key(MSG &msg) {
@@ -882,7 +1039,6 @@ bool Key(MSG &msg) {
     }
     if (window == ui.buddy) {
         HWND tree = GetDlgItem(window, Roster);
-        if (TreeView_GetEditControl(tree)) return false;
         if (msg.hwnd == tree && msg.message == WM_KEYDOWN && msg.wParam == VK_RETURN) {
             if (Selected() >= 0)
                 BuddyAction(window, Im);

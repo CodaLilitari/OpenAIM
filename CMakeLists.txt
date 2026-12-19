@@ -54,7 +54,7 @@ if(WIN32)
     add_aim_dll(aimcoresvcs  "AimCoreSvcs"  ".DLL" src/modules/cool_com.cpp  src/modules/cool_com.def)
 
     # Interactive classic AIM 5.9.3861 Win32 client (aim.exe)
-    add_executable(aim WIN32 src/aim/aim.cpp src/aim/desktop.cpp src/aim/art.cpp src/aim/local_art.cpp)
+    add_executable(aim WIN32 src/aim/aim.cpp src/aim/desktop.cpp src/aim/art.cpp src/aim/local_art.cpp src/aim/roster.rc)
     target_link_libraries(aim PRIVATE openaim_oscar ws2_32 comctl32 user32 gdi32 shell32 ole32 windowscodecs uuid crypt32 comdlg32 advapi32)
     target_link_options(aim PRIVATE ${AIM_WIN32_FLAGS})
 else()

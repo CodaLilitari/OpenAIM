@@ -103,6 +103,20 @@ void Symbol(HDC dc, UINT id, COLORREF text) {
                    {14, 12},
                    {5, 21}});
             break;
+        case AddGroup:
+            Shape(dc, RGB(255, 225, 100), {{0, 5}, {6, 5}, {9, 8}, {21, 8}, {21, 19}, {0, 19}});
+            Text(dc, {4, 0, 21, 20}, "+", RGB(20, 114, 15), 18, true);
+            break;
+        case Mobile:
+            SetDCBrushColor(dc, RGB(149, 169, 192));
+            RoundRect(dc, 3, 0, 16, 22, 4, 4);
+            SetDCBrushColor(dc, RGB(202, 235, 166));
+            Rectangle(dc, 5, 3, 14, 11);
+            for (int x : {6, 9, 12})
+                for (int y : {13, 16})
+                    SetPixel(dc, x, y, ink);
+            Text(dc, {9, 0, 23, 16}, "+", RGB(20, 114, 15), 15, true);
+            break;
         case Info:
         case Add:
             SetDCBrushColor(dc, RGB(127, 199, 255));

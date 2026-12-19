@@ -1,0 +1,47 @@
+#include <windows.h>
+
+// Native dialog units follow English 5.9.3861 resources 109, 249 and 341.
+// All prose is written for the offline desktop.
+109 DIALOGEX 0, 0, 162, 215
+STYLE DS_MODALFRAME | DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Add Buddies"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    CONTROL "", 720, "STATIC", SS_ICON, 7, 7, 21, 20
+    LTEXT "Choose a group for the new buddies.", -1, 33, 7, 121, 21
+    LTEXT "&Group name", -1, 9, 34, 54, 9
+    COMBOBOX 227, 68, 31, 84, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT "&Screen names to add", -1, 8, 49, 142, 9
+    EDITTEXT 498, 8, 59, 145, 95, ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL | WS_VSCROLL
+    LTEXT "Enter one name per line. Your changes stay in this local list until you exit.", 721, 9, 160, 145, 30
+    DEFPUSHBUTTON "&OK", IDOK, 9, 194, 36, 14
+    PUSHBUTTON "Cancel", IDCANCEL, 52, 194, 41, 14
+    PUSHBUTTON "&New Group...", 551, 100, 194, 54, 14
+END
+
+249 DIALOGEX 0, 0, 151, 74
+STYLE DS_MODALFRAME | DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "New Group"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT "Enter a &name for your new group.", -1, 10, 8, 136, 16
+    EDITTEXT 370, 10, 28, 130, 13, ES_AUTOHSCROLL
+    DEFPUSHBUTTON "&OK", IDOK, 17, 49, 50, 14
+    PUSHBUTTON "Cancel", IDCANCEL, 82, 49, 50, 14
+END
+
+341 DIALOGEX 0, 0, 199, 179
+STYLE DS_MODALFRAME | DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Specify Mobile Number"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT "Pick the country code for this local buddy. OpenAIM does not send text messages.", -1, 5, 5, 190, 23
+    LTEXT "&Country", -1, 5, 33, 31, 12
+    COMBOBOX 109, 40, 30, 153, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT "Enter the &number without the country code. Use digits only, for example 2025550142.", -1, 5, 55, 190, 25
+    EDITTEXT 1693, 5, 85, 190, 14, ES_NUMBER | ES_AUTOHSCROLL
+    LTEXT "Optional &display name for this number on your Buddy List", -1, 5, 110, 190, 23
+    EDITTEXT 1702, 5, 135, 190, 14, ES_AUTOHSCROLL
+    DEFPUSHBUTTON "&OK", IDOK, 41, 158, 50, 14
+    PUSHBUTTON "Cancel", IDCANCEL, 107, 158, 50, 14
+END

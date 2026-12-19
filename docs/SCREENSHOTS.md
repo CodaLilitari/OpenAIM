@@ -7,7 +7,7 @@
 Run `aim.exe` to open the artwork chooser.
 
 - **Use built-in artwork** starts with OpenAIM graphics. No original files are required.
-- **Use selected artwork** checks the file you browse to or enter in the path field. Choose the English AIM 5.9.3861 `AIMRES.DLL` for the original sign-on banner, two icons and 15 button designs. Leave that file outside the OpenAIM source, build and distribution folders.
+- **Use selected artwork** checks the file you browse to or enter in the path field. Choose the English AIM 5.9.3861 `AIMRES.DLL` for the original sign-on banner, two icons and 17 button designs. Leave that file outside the OpenAIM source, build and distribution folders.
 - **Decide later** continues with the built-in graphics and leaves the choice open for next time.
 
 With **Remember my choice on this PC** checked, the chooser stores the selected local file path or the built-in choice under `HKCU\Software\CodaLilitari\ClassicClients\Artwork` in the `OpenAIM-5.9.3861` value. It checks the saved file again on each ordinary launch. If the file disappears or fails validation, the chooser asks for a replacement. Use **Help → Artwork** on Sign On or the Buddy List to change the choice. Changes apply at the next launch. Choose **Reset and ask on next launch** to remove the saved preference.
@@ -23,10 +23,21 @@ After artwork setup, choose a screen name or enter a numeric identifier and pres
 ![OpenAIM showing the buddy tree and two separate conversation windows](screenshots/openaim-buddylist-im-chat.png)
 
 - Expand a group and double-click a buddy, or select the buddy and press Enter. Each person has a separate IM window. The Online tab counts visible people and group members. The fallback roster includes sample online, away and offline contacts.
-- List Setup can add a buddy to Buddies or remove the selected contact. Changes last until the application exits. Info displays local contact details. Away changes the local status. My AIM → Sign Off closes conversations and returns to Sign On.
+- List Setup edits the local roster. Changes last until the application exits. Info displays local contact details. Away changes the local status. My AIM → Sign Off closes conversations and returns to Sign On.
 - Use the formatting strip, type a message and press Enter or click Send. Shift+Enter inserts a line break. The link tool inserts an HTTPS prefix or styles selected text. Expressions opens the smiley menu. Warn, Block, Games and Talk are disabled.
 - Chat opens the local RetroAIM room with its own transcript and participant list. Neither chat nor IM delivers typed messages to another computer. Closing a conversation discards its local edits.
 - `--chat` opens the Buddy List and room directly. `--demo` retains the existing localhost OSCAR exercise and opens the Buddy List and IM. A combined `--signon` starts at the sign-on window after any requested exercise. The CLI remains the configurable OSCAR client.
+
+## Editing the Buddy List
+
+![List Setup and Add Buddies with the Friends group selected](screenshots/openaim-add-buddies.png)
+
+1. Open **List Setup** and choose **Group** to create a group. Select a group or a person in that group before adding a contact.
+2. **Add Buddy** opens **Add Buddies**. Pick the destination, enter one screen name per line and confirm with OK. **New Group** stages a new group in the same dialog. Cancel discards the whole batch, including staged groups. Duplicate names prevent the entire batch from being added.
+3. **Mobile** opens **Specify Mobile Number**. Choose a dialing prefix, enter digits and optionally supply a display name. The number stays in the local roster for the session. No text message is sent. The menu covers six dialing prefixes.
+4. **Delete** removes the selected buddy or an empty user-created group after confirmation. **Return to Buddy List** switches to the Online tab.
+
+The layout draws on read-only inspection of English 5.9.3861 dialog resources. Template 327 places a tree above the four actions and a return button. Templates 249 and 341 supply the field order and geometry for group creation and mobile entry. Template 109 uses a group selector, a name list and a New Group button. OpenAIM uses a multiline editor there so names can be entered directly without a server lookup. See [the Win32 templates](../src/aim/roster.rc). The text, batch rules and simulated online state are local implementation choices.
 
 ## Optional local artwork
 
@@ -48,7 +59,7 @@ OpenAIM checks the entire file buffer before decoding the selected images in mem
 | RT_ICON 6 and 8 | 16 × 16 window icon and 32 × 32 buddy banner badge, at `0x53800` and `0x54050` |
 | RT_BITMAP, Sign On | Sign On 126/132, Setup 127/133, Help 128/134 |
 | RT_BITMAP, Buddy List | IM 110/112, Chat 137/192, Info 113/115, Away 260/266, Setup 277/278 |
-| RT_BITMAP, List Setup | Add Buddy 101/103, Delete 107/109 |
+| RT_BITMAP, List Setup | Add Buddy 101/103, Add Mobile 289/291, Add Group 104/106, Delete 107/109 |
 | RT_BITMAP, conversations | Send 148/150, Expressions 338/339, Warn 151, Block 154, Games 303 |
 
 The bitmap pairs identify normal and pressed faces from the English client. The disabled controls reuse their normal image with gray colors. The loader replaces the magenta background with the Windows button color. [The resource map](../src/aim/local_art.cpp) lists the exact file offsets. Keep the original file and images derived from it out of commits and packages. The screenshots here contain no retail artwork.
@@ -73,9 +84,9 @@ export WINEPREFIX="$HOME/openaim-test-prefix"
 timeout 60s xvfb-run -a wine smoke.exe
 ```
 
-The MinGW-w64 x86 build passed the offline smoke test under Wine 10 on Xvfb. It used `--built-in` and checked sign-on, password controls, opening and cancelling the Buddy List artwork dialog, buddy selection, sending a message, IM resize, separate chat history, Away, Sign Off and exit. The screenshots came from a 752 × 700 virtual desktop using the built-in art. For the conversation image, open Darkahn, send two messages with the second in blue, open Chat and send one room message. The OSCAR network exercise was not run for these captures.
+The MinGW-w64 x86 build passed the offline smoke test under Wine 10 on Xvfb. It used `--built-in` and checked sign-on, password controls, opening and cancelling the Buddy List artwork dialog, nested group cancellation, duplicate rejection, adding a pair of names, a mobile alias, returning to the Online tab, buddy selection, sending a message, IM resize, separate chat history, Away, Sign Off and exit. The screenshots came from a 752 × 700 virtual desktop using the built-in art. For the conversation image, open Darkahn, send two messages with the second in blue, open Chat and send one room message. The OSCAR network exercise was not run for these captures.
 
-Separate Wine checks used an isolated profile and supplied full paths through the chooser’s text field. The chooser rejected an invalid file of the correct size, accepted the matching file, remembered that selection on relaunch, switched to built-in artwork on the next launch and cleared the preference on request. A separate Wine test of the chooser with a dummy file exercised the Win32 Browse dialog. Cancel returned to the empty field and Open passed the exact local path back to the chooser. An interactive native Windows run remains unverified. An independent check compared position-weighted color sums from the Win32 renderer against the PE bitmap data decoded with Pillow. All 30 normal and pressed samples matched after accounting for the button background. This comparison covered the bitmap renderer, not the disabled-state styling or exact window geometry.
+Separate Wine checks used an isolated profile and supplied full paths through the chooser’s text field. The chooser rejected an invalid file of the correct size, accepted the matching file, remembered that selection on relaunch, switched to built-in artwork on the next launch and cleared the preference on request. A separate Wine test of the chooser with a dummy file exercised the Win32 Browse dialog. Cancel returned to the empty field and Open passed the exact local path back to the chooser. An interactive native Windows run remains unverified. An independent check compared position-weighted color sums from the Win32 renderer against the PE bitmap data decoded with Pillow. All 34 normal and pressed samples matched after accounting for the button background. This comparison covered the bitmap renderer, not the disabled-state styling or exact window geometry.
 
 ## Architecture
 
