@@ -30,6 +30,10 @@ int remaining_ms(Clock::time_point deadline) {
 }
 
 #ifdef _WIN32
+// A program that uses only this library has nobody else to start WinSock.
+void start_native() {
+    [[maybe_unused]] static const int once = [] { WSADATA wsa{}; return WSAStartup(MAKEWORD(2, 2), &wsa); }();
+}
 void close_native(intptr_t s) { if (s >= 0) closesocket(static_cast<SOCKET>(s)); }
 int send_native(intptr_t s, const uint8_t *p, size_t n) {
     return ::send(static_cast<SOCKET>(s), reinterpret_cast<const char *>(p), static_cast<int>(n), 0);
@@ -61,6 +65,7 @@ int wait_native(intptr_t s, bool writing, int milliseconds) {
 #ifndef MSG_NOSIGNAL
 #define MSG_NOSIGNAL 0
 #endif
+void start_native() {}
 void close_native(intptr_t s) { if (s >= 0) ::close(static_cast<int>(s)); }
 int send_native(intptr_t s, const uint8_t *p, size_t n) {
     return static_cast<int>(::send(static_cast<int>(s), p, n, MSG_NOSIGNAL));
@@ -148,6 +153,7 @@ bool OscarSession::fail(std::string &errorOut, const std::string &text) {
 
 bool OscarSession::open_socket(const HostPort &hp, std::string &err) {
     close_socket();
+    start_native();
     pending_.clear();
     const auto where = hp.host + ":" + std::to_string(hp.port);
     addrinfo hints{};
