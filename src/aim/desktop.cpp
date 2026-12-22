@@ -1202,21 +1202,9 @@ void RefreshActions(HWND hwnd) {
     EnableWindow(GetDlgItem(hwnd, Send), CanSend(hwnd));
 }
 
-// Adding to a transcript moves its selection. Put back anything the reader was about to copy.
-struct KeepSelection {
-    HWND history;
-    CHARRANGE was{};
-    explicit KeepSelection(HWND h) : history(h) {
-        SendMessageA(history, EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&was));
-    }
-    ~KeepSelection() {
-        if (was.cpMin != was.cpMax) SendMessageA(history, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&was));
-    }
-};
-
 void Notice(HWND hwnd, const std::string &message) {
     auto history = GetDlgItem(hwnd, History);
-    KeepSelection keep(history);
+    KeepPlace keep(history);
     GoToEnd(history);
     Style(history, RGB(91, 91, 91), false);
     Insert(history, message + "\r");
@@ -1225,7 +1213,7 @@ void Notice(HWND hwnd, const std::string &message) {
 
 void AddLine(HWND hwnd, const std::string &from, bool mine, const std::string &html) {
     auto history = GetDlgItem(hwnd, History);
-    KeepSelection keep(history);
+    KeepPlace keep(history);
     BeginLine(history, from, mine);
     AppendRuns(history, oscar::parse_aim_html(html));
     EndLine(history);
@@ -1485,7 +1473,7 @@ void SendLocal(HWND hwnd) {
     SendMessageA(editor, EM_STREAMOUT, SF_RTFNOOBJS, reinterpret_cast<LPARAM>(&out));
     if (out.dwError || rtf.empty()) return;
     HWND history = GetDlgItem(hwnd, History);
-    KeepSelection keep(history);
+    KeepPlace keep(history);
     BeginLine(history, ui.data->myScreenName, true);
     Reader reader{rtf.data(), rtf.size()};
     EDITSTREAM in{reinterpret_cast<DWORD_PTR>(&reader), 0, Supply};

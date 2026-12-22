@@ -1,6 +1,5 @@
 #define NOMINMAX
 #include "rich_text.h"
-#include <richedit.h>
 #include <algorithm>
 #include <cstdlib>
 #include <iterator>
@@ -69,6 +68,31 @@ LONG NextHeight(LONG height, bool larger) {
 void GoToEnd(HWND edit) {
     CHARRANGE end{0x7FFFFFFF, 0x7FFFFFFF};
     SendMessageW(edit, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&end));
+}
+
+KeepPlace::KeepPlace(HWND transcript) : history(transcript) {
+    SendMessageW(history, EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&selection));
+    // Where the last letter is. The scroll bar cannot tell while it is not needed.
+    GETTEXTLENGTHEX count{GTL_NUMCHARS | GTL_PRECISE, 1200};
+    const auto length = SendMessageW(history, EM_GETTEXTLENGTHEX, reinterpret_cast<WPARAM>(&count), 0);
+    POINTL last{};
+    SendMessageW(history, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&last), length);
+    RECT area{};
+    GetClientRect(history, &area);
+    following = last.y < area.bottom + 20;
+    SendMessageW(history, EM_GETSCROLLPOS, 0, reinterpret_cast<LPARAM>(&top));
+    if (!following) SendMessageW(history, WM_SETREDRAW, FALSE, 0);
+}
+
+KeepPlace::~KeepPlace() {
+    if (selection.cpMin != selection.cpMax) SendMessageW(history, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&selection));
+    if (following) {
+        SendMessageW(history, WM_VSCROLL, SB_BOTTOM, 0); // Works without the focus, unlike EM_SCROLLCARET
+        return;
+    }
+    SendMessageW(history, EM_SETSCROLLPOS, 0, reinterpret_cast<LPARAM>(&top));
+    SendMessageW(history, WM_SETREDRAW, TRUE, 0);
+    RedrawWindow(history, nullptr, nullptr, RDW_ERASE | RDW_FRAME | RDW_INVALIDATE);
 }
 
 void MakePlain(HWND edit) {

@@ -113,6 +113,35 @@ int main() {
     runs = ReadRuns(other);
     CHECK(runs.size() == 1 && runs[0].text == "my bank <http://example.com/x>");
 
+    // A long transcript follows the newest line, except for somebody who scrolled up or selected text.
+    HWND history = CreateWindowExW(0, L"RichEdit20W", L"", WS_POPUP | WS_VSCROLL | ES_MULTILINE | ES_READONLY, 0, 0, 400, 200,
+                                   nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    auto firstLine = [&] { return SendMessageW(history, EM_GETFIRSTVISIBLELINE, 0, 0); };
+    auto lastLineShown = [&] {
+        POINTL last{};
+        SendMessageW(history, EM_POSFROMCHAR, reinterpret_cast<WPARAM>(&last), GetWindowTextLengthW(history));
+        return last.y > 0 && last.y < 200;
+    };
+    auto add = [&](const std::string &text) {
+        KeepPlace keep(history);
+        AppendRuns(history, {{text}});
+    };
+    for (int i = 0; i < 6; ++i) {
+        add("A message\nthat takes\nseveral lines\nof the window\n");
+        CHECK(lastLineShown());
+    }
+    CHECK(firstLine() > 0);
+    SendMessageW(history, WM_VSCROLL, SB_TOP, 0);
+    SendMessageW(history, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&some));
+    SendMessageW(history, WM_VSCROLL, SB_TOP, 0);
+    add("Another one\n");
+    SendMessageW(history, EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&after));
+    CHECK(firstLine() == 0 && after.cpMin == 1 && after.cpMax == 5);
+    SendMessageW(history, WM_VSCROLL, SB_BOTTOM, 0);
+    add("And one more\n");
+    CHECK(lastLineShown());
+
+    DestroyWindow(history);
     DestroyWindow(box);
     DestroyWindow(other);
     if (!failures) std::puts("PASS formatted text");
