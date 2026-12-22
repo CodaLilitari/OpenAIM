@@ -1,10 +1,8 @@
-# OpenAIM Architecture Map (`AIM 2.x` – `5.9.3861`)
+# Architecture
 
-![OpenAIM 4-Layer Architecture](screenshots/architecture-graph.png)
+Sections 1 and 2 describe the original AIM, measured from the unmodified installers. Sections 3 and 4 describe OpenAIM.
 
-Measured directly from unmodified retail Archive.org AOL Instant Messenger installers (`aim2.exe`, `Install_AIM_4.8.2790.exe`, and `aim593861.exe`).
-
-## 1. Three-Layer Microkernel Design
+## 1. The original's three layers
 
 Unlike monolithic IM clients, classic AOL Instant Messenger was engineered as a **modular 3-layer microkernel**:
 
@@ -52,11 +50,23 @@ Unlike monolithic IM clients, classic AOL Instant Messenger was engineered as a 
 | `CHATUI.ocm` | 98,304 | 51,491 | `0x11B00000` | 39 | Chat Room UI |
 | `ATE32.dll` / `ATEIMA32.dll` | 323,584 | 220,052 | `0x12000000` | 82 | AOL Text Editor (HTML) & Image Scaler |
 
-## 3. Phased Modernization Roadmap
-- **Phase 1 (Core OSCAR Engine, Leaf Modules & Interactive Ad-Free Client — COMPLETE):**
-  - Portable C++17 OSCAR library (`FLAP`/`SNAC`/`TLV`, BUCP MD5, ROAST XOR, Feedbag, ICBM, Chat `0x000E`, BART, `aim:` URIs) + live multi-server TCP tests (`test_oscar`) + `openaim_cli`.
-  - 15 rebuilt AIM 5.9.3861 DLLs & OCMs (`69/69` exact export parity, including 100% instruction-verified `idlemon.dll`) + interactive Win32 `aim.exe`.
-- **Phase 2 (Live `open-oscar-server` Session Integration & Rendezvous):**
-  - Bind background WinSock2 `OscarSession` thread directly to `Sign On`, live Buddy List arrival/departure (`0x0003/0x000B`, `0x000C`), BART icon downloads (`0x0010`), and ICBM Ch2 Direct IM / Send File (`CoolPeer.DLL`).
-- **Phase 3 (Deep OCM & `oscore.dll` / `ATE32.dll` Parity):**
-  - Incrementally reconstruct `oscore.dll`, `oscarui.dll`, `buddyui.ocm`, `ICBMUI.ocm`, `CHATUI.ocm`, and `ATE32.dll` HTML formatting parity.
+## 3. How OpenAIM is put together
+
+![The OpenAIM windows call a session, which owns the connection to the server](screenshots/architecture-graph.png)
+
+| Part | Files | Role |
+| --- | --- | --- |
+| Packets | `src/oscar/oscar_wire`, `include/oscar_defs.h` | Builds and reads FLAP, SNAC and TLV data. No network access. |
+| Connection | `src/oscar/oscar_session` | One TCP connection: passwords, start-up, requests with time limits, cancellation. Runs on Windows, Linux and macOS. |
+| Session | `src/oscar/live_client` | A signed-on person. One background thread owns the main connection and the chat room, keeps the Buddy List and answers while you are away. Reports events through a callback. |
+| Text | `src/oscar/aim_html` | Reads and writes the HTML that AIM uses in messages and profiles. |
+| Windows | `src/aim` | The desktop. `desktop.cpp` holds the main windows. Session events are queued and handled on the window thread. |
+
+Text is UTF-8 everywhere except in window captions and names, which use the Windows code page as the original did.
+
+`aim.exe` does not go through the rebuilt libraries described in [the status table](DECOMP_STATUS.md). They exist so that programs written for the original can find the names they expect.
+
+## 4. Plan
+1. **Protocol library, export tables and offline windows.** Done.
+2. **A live client.** Signing on, the Buddy List, messages, away, warnings, privacy and chat rooms work against open-oscar-server. Still to come: buddy icons (service `0x0010`), chat invitations, Direct IM and file transfer (message channel 2).
+3. **The original's larger libraries.** `oscore.dll`, `oscarui.dll`, the window modules and AOL's text control have not been started.

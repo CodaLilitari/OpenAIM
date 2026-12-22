@@ -17,14 +17,46 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build g++-mingw-w64-i686
 
-      - name: Build and run host unit + live OSCAR TCP integration tests
+      - name: Build and run the host tests
         run: |
           cmake -S . -B build-host -GNinja
           cmake --build build-host
           ctest --test-dir build-host --output-on-failure
+
+      - name: Repeat with optimization, memory and undefined-behavior checks
+        run: |
+          cmake -S . -B build-checked -GNinja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_CXX_FLAGS="-Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all"
+          cmake --build build-checked
+          ctest --test-dir build-checked --output-on-failure
 
       - name: Cross-compile all Win32 x86 OpenAIM binaries (aim.exe + 15 DLLs/OCMs)
         run: |
           cmake -S . -B build-win32 -GNinja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake
           cmake --build build-win32
           ls -lh build-win32/*.exe build-win32/*.dll build-win32/*.ocm
+
+  # The same clients against an independent AIM server, built from source and run on this machine only.
+  real-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain, Wine and a private screen
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++-mingw-w64-i686 wine wine32:i386 xvfb xauth
+
+      - name: Build
+        run: |
+          cmake -S . -B build-host -GNinja
+          cmake --build build-host
+          cmake -S . -B build-win32 -GNinja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake
+          cmake --build build-win32 --target all desktop_tests
+
+      - name: Client library against the server
+        run: tools/check_live_server.sh build-host
+
+      - name: Desktop under Wine, offline and on the server
+        run: tools/check_desktop.sh build-win32

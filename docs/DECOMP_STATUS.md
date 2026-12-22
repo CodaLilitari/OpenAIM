@@ -1,27 +1,46 @@
-# OpenAIM Decompilation Status Ledger (`AIM 5.9.3861` Primary Baseline)
+# Status of the rebuilt files
 
-Reference verification: `tools/verify_reference.py` (**3/3 unmodified Archive.org Wise installers verified**: `aim2.exe`, `Install_AIM_4.8.2790.exe`, `aim593861.exe`).
-Export parity checker: `tools/check_export_parity.py` (**69/69 exact ordinal+name PE exports across 15 rebuilt DLLs & OCMs**; **16 standalone Win32 x86 binaries** built cleanly).
+Baseline: AIM 5.9.3861, English. Three words describe how far each file has come.
 
-| Module | Retail `.text` (B) | Exports | Status | Notes |
-|---|---:|---:|---|---|
-| `idlemon.dll` | 407 | 7/7 | **100% Instruction-Verified** | Exact disassembly (`0x1C001000..0x1C001194`), loaded live by `aim.exe` |
-| `CoolSos.DLL` | 81 | 4/4 | **Decompiled & Building** | Exact COM export parity (`@1..@4`) |
-| `chksign.dll` | 26,820 | 1/1 | **Decompiled & Building** | Exact parity (`@1 VerifySignature`) |
-| `Admin.ocm` | 7,868 | 2/2 | **Decompiled & Building** | Exact OCM parity (`@1 OCMClose`, `@2 OCMOpen`) |
-| `oscmain.ocm` | 3,776 | 2/2 | **Decompiled & Building** | Exact OCM parity (`@1 OCMClose`, `@2 OCMOpen`) |
-| `stats.ocm` | 2,612 | 2/2 | **Decompiled & Building** | Exact OCM parity (`@1 OCMClose`, `@2 OCMOpen`) |
-| `proto.ocm` | 21,794 | 12/12 | **Decompiled & Building** | Exact parity (`@1..@12`), wired to clean-room BUCP MD5 & `OscarSession`, loaded live by `aim.exe` |
-| `AIMToday.dll` | 44,117 | 6/6 | **Decompiled & Building** | Exact parity (`@1..@6`), clean ad-free replacement |
-| `aimapi.dll` | 54,186 | 9/9 | **Decompiled & Building** | Exact non-1-based parity (`@5..@13`: `HideIcons`..`DllUnregisterServer`) |
-| `CoolBucky.DLL` | 77,742 | 4/4 | **Decompiled & Building** | Exact parity (`@1..@4`), BUCP MD5 salt verified @ `0x401542D8` |
-| `CoolBos.DLL` | 136,258 | 4/4 | **Decompiled & Building** | Exact parity (`@1..@4`), `@AOL Feedbag 1.1` engine |
-| `CoolPeer.DLL` | 67,869 | 4/4 | **Decompiled & Building** | Exact parity (`@1..@4`), Rendezvous Direct IM / File Transfer |
-| `CoolSocket.DLL` | 39,503 | 4/4 | **Decompiled & Building** | Exact parity (`@1..@4`) |
-| `CoolHttp.DLL` | 30,381 | 4/4 | **Decompiled & Building** | Exact parity (`@1..@4`) |
-| `AimCoreSvcs.DLL` | 121,295 | 4/4 | **Decompiled & Building** | Exact parity (`@1..@4`), BART & Smiley services |
-| `aim.exe` | 12,038 | 0 | **Interactive Win32 UI and loopback demo** | [AIM 5.9-style local preview](SCREENSHOTS.md) with Sign On, Buddy List, IM and chat. Optional user-supplied artwork. Only `--demo` starts the built-in OSCAR loopback. |
-| `openaim_cli` (host) | — | — | **Building** | Portable Linux/macOS/Windows OSCAR CLI (BUCP MD5 + ROAST / ICQ UIN) |
-| `oscore.dll` / `oscarui.dll` / `WNDUTILS.dll` | 350,246 | 1,333 | Inventoried | Phase 3 incremental C++ reconstruction |
-| `buddyui.ocm` / `ICBMUI.ocm` / `CHATUI.ocm` | 385,910 | 187 | Inventoried | Phase 3 OCM UI parity |
-| `ATE32.dll` / `ATEIMA32.dll` | 220,052 | 82 | Inventoried | Phase 3 HTML editor & image scaler |
+- **Rebuilt**: the code does what the original's instructions do, checked function by function.
+- **Partly working**: some functions do real work. The rest are placeholders.
+- **Export table only**: the file has the original's names and numbers, so a program can load it. Every function is a placeholder that does nothing useful.
+
+A matching export table is easy to mistake for a finished library. It only proves that the names and numbers match.
+
+## Programs
+
+| File | State | Notes |
+| --- | --- | --- |
+| `aim.exe` | **Working client** | Signs on to an OSCAR server. [Screen checklist](GUI_PARITY.md). It uses the protocol library directly, not the libraries below. |
+| `openaim_cli` | **Working** | Signs on, prints the Buddy List and signs off. MD5 and ROAST passwords. |
+
+## Libraries
+
+| File | Original code (bytes) | Exports | State | What it does here |
+| --- | ---: | ---: | --- | --- |
+| `idlemon.dll` | 407 | 7/7 | **Rebuilt** | Watches the keyboard and mouse for idle time. All seven functions were compared again with the original's instructions in December 2026. One extra null check is the only difference found. |
+| `proto.ocm` | 21,794 | 12/12 | **Partly working** | The password hash is real. `ProtoReqSignon` only records the name. It does not connect. |
+| `CoolSos.DLL` | 81 | 4/4 | Export table only | Offers no COM objects |
+| `CoolBucky.DLL` | 77,742 | 4/4 | Export table only | Offers no COM objects. The MD5 sign-on it held is in the protocol library. |
+| `CoolBos.DLL` | 136,258 | 4/4 | Export table only | Offers no COM objects. Sessions and the Buddy List are in the protocol library. |
+| `CoolPeer.DLL` | 67,869 | 4/4 | Export table only | Offers no COM objects. Direct IM and file transfer do not exist yet. |
+| `CoolSocket.DLL` | 39,503 | 4/4 | Export table only | Offers no COM objects |
+| `CoolHttp.DLL` | 30,381 | 4/4 | Export table only | Offers no COM objects |
+| `AimCoreSvcs.DLL` | 121,295 | 4/4 | Export table only | Offers no COM objects. Buddy icons do not exist yet. |
+| `aimapi.dll` | 54,186 | 9/9 | Export table only | Creating an API object returns "not implemented" |
+| `chksign.dll` | 26,820 | 1/1 | Export table only | `VerifySignature` accepts everything. **Do not rely on it to check a file.** |
+| `AIMToday.dll` | 44,117 | 6/6 | Export table only | On purpose. The original opened an advertising page. |
+| `Admin.ocm`, `oscmain.ocm`, `stats.ocm` | 14,256 | 6/6 | Export table only | Open and close, nothing else. `stats.ocm` reported usage to AOL and should stay empty. |
+
+`tools/check_export_parity.py` compares all 69 exports with the original files. It last passed on 21 December 2026.
+
+## Not started
+
+| Original files | Code (bytes) | Exports | Role |
+| --- | ---: | ---: | --- |
+| `oscore.dll`, `oscarui.dll`, `WNDUTILS.dll` | 350,246 | 1,333 | Runtime, shared controls and preferences |
+| `buddyui.ocm`, `ICBMUI.ocm`, `CHATUI.ocm` | 385,910 | 187 | Buddy List, message and chat windows |
+| `ATE32.dll`, `ATEIMA32.dll` | 220,052 | 82 | AOL's formatted-text control |
+
+The desktop recreates their visible behavior with standard Windows controls.
