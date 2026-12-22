@@ -162,11 +162,16 @@ struct Desk {
         std::printf("  %s's list is \"%s\"\n", name.c_str(), last.c_str());
         return false;
     }
-    void select(const std::string &buddy) const {
+    // News from the server may rebuild the list at any moment, so look whether the choice has held.
+    bool select(const std::string &buddy) const {
         HWND tree = GetDlgItem(list(), Roster);
-        for (auto group = TreeView_GetRoot(tree); group; group = TreeView_GetNextSibling(tree, group))
-            for (auto one = TreeView_GetChild(tree, group); one; one = TreeView_GetNextSibling(tree, one))
-                if (row(tree, one) == buddy) TreeView_SelectItem(tree, one);
+        return Await([&] {
+            for (auto group = TreeView_GetRoot(tree); group; group = TreeView_GetNextSibling(tree, group))
+                for (auto one = TreeView_GetChild(tree, group); one; one = TreeView_GetNextSibling(tree, one))
+                    if (row(tree, one) == buddy) TreeView_SelectItem(tree, one);
+            const auto chosen = TreeView_GetSelection(tree);
+            return chosen && row(tree, chosen) == buddy;
+        });
     }
 
     HWND sign_on(const std::string &secret) const {
@@ -285,9 +290,9 @@ void TwoPeople() {
     HWND away = ben.dialog("Current Away Message");
     NEED(away);
     CHECK(Has(ben.list(), Status, "Away") && Has(away, 425, "Out walking"));
-    ann.select(benName);
     // The server may answer once or twice before it hears about a change of Ben's.
     auto info_shows = [&](const std::string &text) {
+        if (!ann.select(benName)) return false;
         Choose(ann.list(), Info);
         HWND info = ann.dialog("User Info: " + benName);
         const bool shows = info && Has(info, 649, text);
