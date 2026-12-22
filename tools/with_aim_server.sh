@@ -32,7 +32,10 @@ work=$(mktemp -d)
 pid=
 finish() {
     status=$?
-    [[ -n $pid ]] && kill "$pid" 2>/dev/null && wait "$pid" 2>/dev/null
+    if [[ -n $pid ]]; then
+        kill "$pid" 2>/dev/null || true
+        wait "$pid" 2>/dev/null || true
+    fi
     if ((status)) && [[ -f $work/server.log ]]; then
         echo "--- last lines of the server log" >&2
         tail -n 25 "$work/server.log" >&2

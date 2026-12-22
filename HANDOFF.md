@@ -16,7 +16,7 @@ Last updated 21 December 2026 by Red (Claude). Branch `red/live-sign-on`, not me
 | Host tests: plain, optimized, address and undefined-behavior checks, thread checks | Passed |
 | `check_live_server.sh`, also with the address and thread checkers | Passed |
 | `check_desktop.sh` under Wine 9.0 | Passed |
-| Packet fuzzer, 1.1 million inputs | No crashes |
+| Packet fuzzer, 3.4 million inputs | No crashes |
 | `verify_reference.py`, `check_export_parity.py` | 3 of 3 installers, 69 of 69 exports |
 | **Native Windows** | **Not run for this branch** |
 
