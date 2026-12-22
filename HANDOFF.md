@@ -36,4 +36,5 @@ Last updated 21 December 2026 by Red (Claude). Branch `red/live-sign-on`, not me
 - Every list event carries the whole list. `DrainEvents()` skips all but the newest.
 - `privacyEdits` stops an older list from the server undoing a block that was just made.
 - open-oscar-server sends names in lower case when someone leaves, does not echo your own chat lines, and gives a reason for ending a session only if TLV `0x004A` was sent at sign-on.
+- Wine 9 closes its desktop a second after the last window. A program that starts just then may hang. That is why `check_desktop.sh` keeps an invisible window open.
 - No notes from Vespera about this repository were found. If they exist, link them here.

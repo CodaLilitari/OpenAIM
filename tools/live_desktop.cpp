@@ -1,5 +1,5 @@
 // Drives OpenAIM desktops that are signed on to a private AIM server, the way desktop_smoke.cpp drives
-// the offline preview. Run it with tools/check_live_desktop.sh, never against a public server.
+// the offline preview. Run it with tools/check_desktop.sh, never against a public server.
 #include <winsock2.h>
 #include <windows.h>
 #include <commctrl.h>
@@ -497,7 +497,13 @@ void SavedServer() {
 }
 } // namespace
 
-int main() {
+int main(int argc, char **argv) {
+    if (argc > 1 && std::string(argv[1]) == "--hold") { // An invisible window, for tools/check_desktop.sh
+        MSG msg;
+        const HWND window = CreateWindowA("STATIC", "", 0, 0, 0, 0, 0, nullptr, nullptr, nullptr, nullptr);
+        while (window && GetMessageA(&msg, nullptr, 0, 0) > 0) DispatchMessageA(&msg);
+        return 0;
+    }
     auto setting = [](const char *name) {
         const char *value = std::getenv(name);
         return std::string(value ? value : "");
@@ -507,7 +513,7 @@ int main() {
     const auto names = setting("AIM_NAMES");
     const auto first = names.find(','), second = names.find(',', first + 1);
     if (server.empty() || password.empty() || second == std::string::npos) {
-        std::puts("Run this through tools/check_live_desktop.sh.");
+        std::puts("Run this through tools/check_desktop.sh.");
         return 2;
     }
     annName = names.substr(0, first);
