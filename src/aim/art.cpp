@@ -34,6 +34,16 @@ void Text(HDC dc, RECT r, const char *s, COLORREF color, int size, bool bold = f
     DeleteObject(f);
 }
 
+int Width(HDC dc, const char *s, int size, bool bold, bool italic) {
+    HFONT f = Font(size, bold, italic);
+    auto old = SelectObject(dc, f);
+    SIZE extent{};
+    GetTextExtentPoint32A(dc, s, lstrlenA(s), &extent);
+    SelectObject(dc, old);
+    DeleteObject(f);
+    return extent.cx;
+}
+
 void Shape(HDC dc, COLORREF color, std::initializer_list<POINT> path) {
     SetDCBrushColor(dc, color);
     Polygon(dc, path.begin(), static_cast<int>(path.size()));
@@ -232,7 +242,7 @@ void Banner(HDC dc, RECT r, bool small) {
     const int width = r.right - r.left;
     if (small) {
         if (!LocalBadge(dc, r.left + 6, r.top + 7)) Comet(dc, r.left + 3, r.top + 4, 55);
-        Text(dc, {r.left + 58, r.top + 8, r.right, r.top + 35}, "OpenAIM", RGB(255, 255, 255), 19, true,
+        Text(dc, {r.left + 57, r.top + 8, r.right - 3, r.top + 35}, "OpenAIM", RGB(255, 255, 255), 18, true,
              true);
         Text(dc, {r.left + 55, r.top + 31, r.right, r.bottom - 7}, "Messenger", RGB(255, 255, 255), 13,
              true, true);
@@ -251,12 +261,15 @@ void SignOnLabels(HDC dc) {
     Banner(dc, {9, 6, 213, 167}, false);
     RECT edge{4, 174, 218, 176};
     DrawEdge(dc, &edge, EDGE_ETCHED, BF_TOP);
-    Text(dc, {11, 177, 99, 193}, "ScreenName", RGB(42, 46, 105), 13, true, true);
+    constexpr char word[] = "ScreenName";
+    Text(dc, {11, 177, 140, 193}, word, RGB(42, 46, 105), 13, true, true, false, DT_LEFT);
+    // The key follows the word, which is wider in Tahoma than in the fonts that replace it.
+    const int x = 13 + Width(dc, word, 13, true, true);
     SetDCPenColor(dc, RGB(139, 17, 17));
     Shape(dc, RGB(193, 42, 29),
-          {{99, 184}, {123, 184}, {123, 186}, {119, 186}, {119, 189}, {116, 189}, {116, 187}, {99, 187}});
-    Oval(dc, RGB(193, 42, 29), 94, 181, 9, 9);
-    Oval(dc, RGB(254, 255, 245), 96, 183, 5, 5);
+          {{x + 5, 184}, {x + 29, 184}, {x + 29, 186}, {x + 25, 186}, {x + 25, 189}, {x + 22, 189}, {x + 22, 187}, {x + 5, 187}});
+    Oval(dc, RGB(193, 42, 29), x, 181, 9, 9);
+    Oval(dc, RGB(254, 255, 245), x + 2, 183, 5, 5);
     Text(dc, {12, 239, 81, 256}, "Password", ink, 13, true);
     Text(dc, {0, 381, 222, 401}, "Version: 5.9.3861", ink, 11);
 }

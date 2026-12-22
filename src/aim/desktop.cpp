@@ -800,6 +800,31 @@ void LayoutBuddy(HWND hwnd, int w, int h) {
     Move(hwnd, ReturnToList, (w - 140) / 2, h - 25, 140, 23);
 }
 
+// The list gives each name the room that it needs in the list's own font. Group names stand in a larger one,
+// and Windows cuts off the end. Such a name is drawn once more in full.
+void FinishGroupName(HDC dc, HWND tree, HTREEITEM item, RECT row) {
+    char name[128]{};
+    TVITEMA text{};
+    text.hItem = item;
+    text.mask = TVIF_TEXT;
+    text.pszText = name;
+    text.cchTextMax = sizeof(name);
+    const int saved = SaveDC(dc);
+    SelectObject(dc, ui.groupFont);
+    SIZE size{};
+    if (TreeView_GetItem(tree, &text) && GetTextExtentPoint32A(dc, name, lstrlenA(name), &size) &&
+        row.left + size.cx + 4 > row.right) {
+        const bool selected = item == TreeView_GetSelection(tree);
+        row.right = row.left + size.cx + 4;
+        SetTextColor(dc, selected ? RGB(0, 0, 0) : GetSysColor(COLOR_WINDOWTEXT));
+        SetBkColor(dc, selected ? RGB(255, 248, 123) : GetSysColor(COLOR_WINDOW));
+        ExtTextOutA(dc, row.left + 2, (row.top + row.bottom - size.cy) / 2, ETO_OPAQUE | ETO_CLIPPED, &row, name,
+                    static_cast<UINT>(lstrlenA(name)), nullptr);
+        if (selected && GetFocus() == tree) DrawFocusRect(dc, &row);
+    }
+    RestoreDC(dc, saved);
+}
+
 LRESULT Notify(HWND hwnd, NMHDR *event) {
     HWND tree = GetDlgItem(hwnd, Roster);
     switch (event->code) {
@@ -840,7 +865,9 @@ LRESULT Notify(HWND hwnd, NMHDR *event) {
             } else if (draw->nmcd.dwDrawStage == CDDS_ITEMPOSTPAINT) {
                 auto item = reinterpret_cast<HTREEITEM>(draw->nmcd.dwItemSpec);
                 RECT row{};
-                if (TreeView_GetChild(tree, item) && TreeView_GetItemRect(tree, item, &row, TRUE)) {
+                if (!TreeView_GetItemRect(tree, item, &row, TRUE)) break;
+                FinishGroupName(draw->nmcd.hdc, tree, item, row);
+                if (TreeView_GetChild(tree, item)) {
                     bool expanded = TreeView_GetItemState(tree, item, TVIS_EXPANDED) != 0;
                     LONG x = row.left - 10, y = (row.top + row.bottom) / 2;
                     RECT box{x - 7, y - 7, x + 7, y + 7};
