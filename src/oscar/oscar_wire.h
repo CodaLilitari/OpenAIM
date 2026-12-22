@@ -104,6 +104,28 @@ SnacPacket build_bucp_login_request(uint32_t reqId,
 // Legacy FLAP Ch1 ROAST login frame (AIM 2.x / ICQ UIN)
 FlapFrame build_roast_signon_flap(uint16_t seq, const std::string &screenNameOrUin, const std::string &password);
 
+// Message text is UTF-8 everywhere in OpenAIM. On the wire each fragment names its own charset.
+struct WireText {
+    uint16_t charset = kCharsetAscii;
+    std::vector<uint8_t> bytes;
+};
+WireText encode_text(const std::string &utf8);
+std::string decode_text(uint16_t charset, const uint8_t *data, size_t len);
+
+// The block that describes a person in presence updates, messages and chat rooms.
+struct UserInfo {
+    std::string screenName;
+    uint16_t warning = 0; // Tenths of a percent
+    uint16_t flags = 0;
+    uint16_t idleMinutes = 0;
+
+    bool away() const { return (flags & kUserAway) != 0; }
+    int warningPercent() const { return (warning + 5) / 10; }
+};
+bool read_user_info(ByteReader &reader, UserInfo &out);
+// Presence, room arrivals and room departures all carry one or more of these.
+std::vector<UserInfo> parse_user_list(const std::vector<uint8_t> &payload);
+
 // ICBM Channel 1 HTML IM (SNAC 0x0004/0x0006 & 0x0007)
 struct IcbmMessage {
     uint64_t cookie = 0;
@@ -111,9 +133,11 @@ struct IcbmMessage {
     std::string screenName;
     std::string htmlText;
     bool isAutoResponse = false;
+    UserInfo sender; // Incoming messages only
 };
 
-SnacPacket build_icbm_send_im(uint32_t reqId, uint64_t cookie, const std::string &destScreenName, const std::string &htmlText);
+SnacPacket build_icbm_send_im(uint32_t reqId, uint64_t cookie, const std::string &destScreenName, const std::string &htmlText,
+                              bool autoResponse = false);
 bool parse_icbm_incoming_im(const SnacPacket &snac, IcbmMessage &out);
 SnacPacket build_icbm_typing(uint32_t reqId, uint64_t cookie, const std::string &destScreenName, uint16_t eventType);
 
@@ -126,14 +150,36 @@ struct FeedbagItem {
     uint16_t groupId = 0;
     uint16_t itemId = 0;
     uint16_t type = 0; // 0=Buddy, 1=Group, 2=Permit, 3=Deny, 4=PDInfo
+    std::vector<Tlv> attributes{};
 };
 
+std::vector<uint8_t> encode_tlvs(const std::vector<Tlv> &tlvs);
+// Insert, update and delete requests carry bare items. The reply adds a version, count and time.
+std::vector<uint8_t> encode_feedbag_items(const std::vector<FeedbagItem> &items);
+bool parse_feedbag_items(const std::vector<uint8_t> &payload, std::vector<FeedbagItem> &out);
 std::vector<uint8_t> encode_feedbag_reply_payload(const std::vector<FeedbagItem> &items);
 bool parse_feedbag_reply_payload(const std::vector<uint8_t> &payload, std::vector<FeedbagItem> &out);
 
 // Chat Room messaging (SNAC 0x000E/0x0005 & 0x0006)
 SnacPacket build_chat_send_msg(uint32_t reqId, uint64_t cookie, const std::string &text);
 bool parse_chat_incoming_msg(const SnacPacket &snac, std::string &sender, std::string &text);
+
+// A room is addressed by its exchange, cookie and instance. Navigation (0x000D) hands these out.
+struct ChatRoom {
+    uint16_t exchange = 4;
+    std::string cookie;
+    uint16_t instance = 0;
+    std::string name;
+};
+SnacPacket build_chat_create_room(uint32_t reqId, uint16_t exchange, const std::string &name);
+bool parse_chat_room_reply(const SnacPacket &snac, ChatRoom &out);
+// Ask BOS for the address of another service. Chat needs the room, navigation does not.
+SnacPacket build_service_request(uint32_t reqId, uint16_t family, const ChatRoom *room = nullptr);
+
+// Words for the codes a server sends. Unknown codes keep their number so a report stays useful.
+std::string login_error_text(uint16_t code);
+bool is_error(const SnacPacket &snac, uint16_t *code = nullptr);
+std::string snac_error_text(uint16_t code);
 
 // aim: URI parser (aim:goim?screenname=X&message=Y, aim:gochat?roomname=Z)
 struct AimUri {

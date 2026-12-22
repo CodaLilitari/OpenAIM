@@ -8,11 +8,15 @@ add_library(openaim_oscar STATIC
     src/oscar/md5.cpp
     src/oscar/oscar_wire.cpp
     src/oscar/oscar_session.cpp
+    src/oscar/live_client.cpp
+    src/oscar/aim_html.cpp
 )
 target_include_directories(openaim_oscar PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/src/oscar
 )
+find_package(Threads REQUIRED)
+target_link_libraries(openaim_oscar PUBLIC Threads::Threads)
 if(WIN32)
     target_link_libraries(openaim_oscar PUBLIC ws2_32)
 endif()
@@ -60,7 +64,6 @@ if(WIN32)
     target_link_options(aim PRIVATE ${AIM_WIN32_FLAGS})
 else()
     enable_testing()
-    find_package(Threads REQUIRED)
 
     add_executable(openaim_cli src/cli/openaim_cli.cpp)
     target_link_libraries(openaim_cli PRIVATE openaim_oscar)
@@ -68,6 +71,19 @@ else()
     add_executable(test_oscar tests/test_oscar.cpp)
     target_link_libraries(test_oscar PRIVATE openaim_oscar Threads::Threads)
     add_test(NAME test_oscar COMMAND test_oscar)
+
+    # Needs a running server. See tools/check_live_server.sh.
+    add_executable(test_live_server tests/test_live_server.cpp)
+    target_link_libraries(test_live_server PRIVATE openaim_oscar Threads::Threads)
+
+    option(OPENAIM_FUZZ "Build the libFuzzer target (Clang only)" OFF)
+    if(OPENAIM_FUZZ)
+        target_compile_options(openaim_oscar PRIVATE -fsanitize=fuzzer-no-link,address,undefined)
+        add_executable(fuzz_oscar tests/fuzz_oscar.cpp)
+        target_link_libraries(fuzz_oscar PRIVATE openaim_oscar)
+        target_compile_options(fuzz_oscar PRIVATE -fsanitize=fuzzer,address,undefined)
+        target_link_options(fuzz_oscar PRIVATE -fsanitize=fuzzer,address,undefined)
+    endif()
 endif()
 
 # Optional interactive regression fixture. No original media required.

@@ -15,8 +15,9 @@ std::array<uint8_t, 16> md5_bytes(const std::string &s);
 std::string md5_hex(const std::string &s);
 
 // AIM 5.x BUCP MD5 hash (CoolBucky.DLL):
-//   weakHash=true  (AIM 4.x/5.x classic): MD5(authKey + password + "AOL Instant Messenger (SM)")
-//   weakHash=false (AIM 5.9+ double-MD5): MD5(authKey + MD5(password) + "AOL Instant Messenger (SM)")
+//   doubleMd5=true  (newer clients): MD5(authKey + MD5(password) + "AOL Instant Messenger (SM)"),
+//                   announced to the server with an empty TLV 0x004C
+//   doubleMd5=false (older clients): MD5(authKey + password + "AOL Instant Messenger (SM)")
 std::array<uint8_t, 16> oscar_bucp_md5_hash(const std::string &authKey,
                                             const std::string &password,
                                             bool doubleMd5 = true);

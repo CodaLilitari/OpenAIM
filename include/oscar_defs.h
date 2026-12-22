@@ -61,6 +61,9 @@ inline constexpr uint16_t kBucp     = 0x0017; // BUCP MD5 Authentication
 
 // Key SNAC Subtypes
 namespace sub {
+// Every family answers a refused request with subtype 0x0001 and a 16-bit code.
+inline constexpr uint16_t kError              = 0x0001;
+
 // Generic (0x0001)
 inline constexpr uint16_t kGenClientReady     = 0x0002;
 inline constexpr uint16_t kGenServerReady     = 0x0003;
@@ -73,6 +76,8 @@ inline constexpr uint16_t kGenHostVersions    = 0x0018;
 inline constexpr uint16_t kGenClientVersions  = 0x0017;
 inline constexpr uint16_t kGenMotd            = 0x0013;
 inline constexpr uint16_t kGenSetIdle         = 0x0011;
+inline constexpr uint16_t kGenUserInfoUpdate  = 0x000F;
+inline constexpr uint16_t kGenEvilNotice      = 0x0010; // Someone warned this account
 
 // Locate (0x0002)
 inline constexpr uint16_t kLocSetUserInfo     = 0x0004;
@@ -89,7 +94,13 @@ inline constexpr uint16_t kIcbmSetParams      = 0x0002;
 inline constexpr uint16_t kIcbmChannelMsgHost = 0x0006; // Client -> Server IM
 inline constexpr uint16_t kIcbmChannelMsgCli  = 0x0007; // Server -> Client IM
 inline constexpr uint16_t kIcbmEvilRequest    = 0x0008; // Warn a user
+inline constexpr uint16_t kIcbmEvilReply      = 0x0009;
+inline constexpr uint16_t kIcbmHostAck        = 0x000C;
 inline constexpr uint16_t kIcbmClientEvent    = 0x0014; // Typing notification
+
+// Chat Navigation (0x000D)
+inline constexpr uint16_t kNavCreateRoom      = 0x0008;
+inline constexpr uint16_t kNavInfo            = 0x0009;
 
 // Chat (0x000E)
 inline constexpr uint16_t kChatRoomInfo       = 0x0002;
@@ -108,6 +119,12 @@ inline constexpr uint16_t kSsiRightsQuery     = 0x0002;
 inline constexpr uint16_t kSsiQuery           = 0x0004;
 inline constexpr uint16_t kSsiReply           = 0x0006;
 inline constexpr uint16_t kSsiUse             = 0x0007;
+inline constexpr uint16_t kSsiInsert          = 0x0008;
+inline constexpr uint16_t kSsiUpdate          = 0x0009;
+inline constexpr uint16_t kSsiDelete          = 0x000A;
+inline constexpr uint16_t kSsiStatus          = 0x000E;
+inline constexpr uint16_t kSsiStartCluster    = 0x0011;
+inline constexpr uint16_t kSsiEndCluster      = 0x0012;
 
 // BUCP Auth (0x0017)
 inline constexpr uint16_t kBucpLoginReq       = 0x0002;
@@ -135,7 +152,46 @@ inline constexpr uint16_t kClientBuild     = 0x001A;
 inline constexpr uint16_t kClientDistId    = 0x0014;
 inline constexpr uint16_t kMd5Digest       = 0x0025;
 inline constexpr uint16_t kMultiConnFlags  = 0x004A;
+// Tells the server that TLV 0x0025 hashes MD5(password), not the password itself.
+inline constexpr uint16_t kHashedPassword  = 0x004C;
+inline constexpr uint16_t kServiceFamily   = 0x000D;
 } // namespace tlv
+
+// Value of tlv::kMultiConnFlags. This client keeps one session per screen name. Sending the flag also
+// makes the server say why it ends a session.
+inline constexpr uint8_t kOneSession = 0x03;
+
+// Server-side Buddy List item classes and the attributes this client reads or writes.
+namespace ssi {
+inline constexpr uint16_t kBuddy  = 0x0000;
+inline constexpr uint16_t kGroup  = 0x0001;
+inline constexpr uint16_t kPermit = 0x0002;
+inline constexpr uint16_t kDeny   = 0x0003;
+inline constexpr uint16_t kPdInfo = 0x0004; // Which privacy rule is active
+
+inline constexpr uint16_t kAttrPending = 0x0066; // Waiting for the buddy's authorization
+inline constexpr uint16_t kAttrOrder   = 0x00C8; // Group members in display order
+inline constexpr uint16_t kAttrPdMode  = 0x00CA;
+} // namespace ssi
+
+// Values of ssi::kAttrPdMode. They line up with the five choices on the Privacy page.
+enum class PrivacyMode : uint8_t {
+    PermitAll = 1,
+    DenyAll = 2,
+    PermitListed = 3,
+    DenyListed = 4,
+    PermitBuddies = 5,
+};
+
+// Charset values in an instant message fragment.
+inline constexpr uint16_t kCharsetAscii  = 0x0000;
+inline constexpr uint16_t kCharsetUtf16  = 0x0002; // Big-endian
+inline constexpr uint16_t kCharsetLatin1 = 0x0003;
+
+// User class bits carried with every presence update.
+inline constexpr uint16_t kUserAway     = 0x0020;
+inline constexpr uint16_t kUserIcq      = 0x0040;
+inline constexpr uint16_t kUserWireless = 0x0080;
 
 // Standard 16-byte OSCAR Capability UUIDs
 inline constexpr std::array<uint8_t, 16> kCapBuddyIcon = {
