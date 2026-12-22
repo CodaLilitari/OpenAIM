@@ -14,6 +14,7 @@ using namespace classic;
 
 int failures = 0;
 std::string server, password, annName, benName;
+constexpr int ShowIdle = 252, ShowTyping = 1636; // Boxes on the Privacy page
 
 #define CHECK(condition)                                                                      \
     do {                                                                                      \
@@ -109,6 +110,16 @@ struct Desk {
     HWND list() const { return find("OpenAimBuddyList"); }
     HWND im(const std::string &with) const { return find("OpenAimImWindow", with + " : "); }
 
+    // Switch one of the two boxes about what other people may see.
+    bool toggle(int box) const {
+        Choose(list(), EditPreferences);
+        HWND shell = dialog(name + "'s OpenAIM Preferences"), page = nullptr;
+        if (!shell || !Await([&] { return (page = GetDlgItem(shell, 292)) != nullptr; })) return false;
+        if (!IsWindowEnabled(GetDlgItem(page, ShowIdle)) || !IsWindowEnabled(GetDlgItem(page, ShowTyping))) return false;
+        SendDlgItemMessageA(page, box, BM_CLICK, 0, 0);
+        SendMessageA(shell, WM_COMMAND, IDOK, 0);
+        return Await([&] { return !IsWindow(shell); });
+    }
     // Close a notice after checking what it says.
     bool notice(const std::string &title, const std::string &text) const {
         HWND w = dialog(title);
@@ -238,6 +249,8 @@ void TwoPeople() {
     CHECK(ann.shows("Buddies (1/2), " + benName + ",Offline (1/2),"));
     CHECK(ben.add(annName));
     CHECK(ben.shows("Buddies (1/1), " + annName + ","));
+    // The server keeps typing notices from idle people, and whoever runs this may have left the keyboard.
+    CHECK(ann.toggle(ShowIdle) && ben.toggle(ShowIdle));
     std::puts("lists on the server and arrivals");
 
     HWND toBen = ann.open_im(benName);
@@ -351,22 +364,12 @@ void TwoPeople() {
     std::puts("block and unblock");
 
     // Typing notices are a choice.
-    auto typing_choice = [&] {
-        Choose(ben.list(), EditPreferences);
-        HWND shell = ben.dialog(benName + "'s OpenAIM Preferences");
-        HWND page = nullptr;
-        if (!shell || !Await([&] { return (page = GetDlgItem(shell, 292)) != nullptr; })) return false;
-        if (!IsWindowEnabled(GetDlgItem(page, 252)) || !IsWindowEnabled(GetDlgItem(page, 1636))) return false;
-        SendDlgItemMessageA(page, 1636, BM_CLICK, 0, 0);
-        SendMessageA(shell, WM_COMMAND, IDOK, 0);
-        return Await([&] { return !IsWindow(shell); });
-    };
-    CHECK(typing_choice());
+    CHECK(ben.toggle(ShowTyping));
     Enter(toAnn, Input, "nobody can see this yet");
     Sleep(800);
     CHECK(Text(GetDlgItem(toBen, TypingNote)).empty());
     Enter(toAnn, Input, "");
-    CHECK(typing_choice());
+    CHECK(ben.toggle(ShowTyping));
     Enter(toAnn, Input, "now they can");
     CHECK(Await([&] { return Has(toBen, TypingNote, "is typing"); }));
     Enter(toAnn, Input, "");
@@ -472,7 +475,8 @@ void SavedServer() {
             if (GetWindow(w, GW_OWNER) == box && IsWindowVisible(w)) refused = w;
         return refused != nullptr;
     }));
-    if (refused) SendMessageA(refused, WM_COMMAND, IDOK, 0);
+    // Windows numbers the only button of its own notices like Cancel, Wine like OK.
+    if (refused) SendMessageA(refused, WM_COMMAND, GetDlgItem(refused, IDOK) ? IDOK : IDCANCEL, 0);
     CHECK(Await([&] { return IsWindowEnabled(box) != FALSE; }));
     Enter(box, 431, "second.example.com");
     Enter(box, 433, "5190");

@@ -123,5 +123,15 @@ if(WIN32)
         target_link_options(desktop_smoke PRIVATE -static)
         target_link_options(live_desktop PRIVATE -static)
     endif()
-    add_custom_target(desktop_tests DEPENDS aim test_rich_text test_art_setup desktop_smoke live_desktop)
+
+    # The host tests of the library, as Windows programs
+    foreach(name test_oscar test_live_server)
+        add_executable(${name} EXCLUDE_FROM_ALL tests/${name}.cpp)
+        target_link_libraries(${name} PRIVATE openaim_oscar)
+        if(MINGW)
+            target_link_options(${name} PRIVATE -static)
+        endif()
+    endforeach()
+
+    add_custom_target(desktop_tests DEPENDS aim test_oscar test_live_server test_rich_text test_art_setup desktop_smoke live_desktop)
 endif()

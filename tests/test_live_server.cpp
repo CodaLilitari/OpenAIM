@@ -111,7 +111,7 @@ int main() {
         std::puts("Run this through tools/check_live_server.sh.");
         return 2;
     }
-    std::setvbuf(stdout, nullptr, _IOLBF, 0);
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
     Person ann(names[0]), ben(names[1]), cat(names[2]);
     LiveEvent event;
 

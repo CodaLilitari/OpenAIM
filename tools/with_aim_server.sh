@@ -46,7 +46,7 @@ finish() {
 trap finish EXIT
 
 # Unused ports, so that a server you already run is left alone.
-read -r oscar toc api web icq < <(python3 - <<'PY'
+read -r oscar toc api web icq < <(python3 - <<'PY' | tr -d '\r'
 import socket
 held = [socket.socket() for _ in range(5)]
 for s in held:
@@ -62,7 +62,7 @@ export API_LISTENER=127.0.0.1:$api
 export WEBAPI_ENABLED=false
 export WEBAPI_LISTENERS=127.0.0.1:$web
 export WEBAPI_ALLOWED_ORIGINS=http://localhost:*
-export DB_PATH=$work/oscar.sqlite
+export DB_PATH=oscar.sqlite
 export DISABLE_AUTH=false
 export DISABLE_MULTI_LOGIN_NOTIF=true
 export LOG_LEVEL=info

@@ -1,5 +1,6 @@
 // Protocol tests that need no server. The small server below answers by packet type, as a real one does,
 // and sends notices nobody asked for. Checks stay active in every build type.
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <condition_variable>
@@ -10,10 +11,15 @@
 #include <thread>
 #include <vector>
 
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#endif
 
 #include "aim_html.h"
 #include "live_client.h"
@@ -39,8 +45,23 @@ using namespace openaim::oscar;
 
 namespace {
 
+// Sockets for the small server. Windows numbers them low enough for an int, too.
+#ifdef _WIN32
+void close_socket(int fd) { ::closesocket(static_cast<SOCKET>(fd)); }
+#else
+void close_socket(int fd) { ::close(fd); }
+#endif
+int accept_one(int listener) { return static_cast<int>(::accept(listener, nullptr, nullptr)); }
+void send_bytes(int fd, const void *data, size_t size) {
+    ::send(fd, static_cast<const char *>(data), static_cast<int>(size), MSG_NOSIGNAL);
+}
+int receive_bytes(int fd, void *data, size_t size) {
+    return static_cast<int>(::recv(fd, static_cast<char *>(data), static_cast<int>(size), 0));
+}
+void rest(int milliseconds) { std::this_thread::sleep_for(std::chrono::milliseconds(milliseconds)); }
+
 int bind_loopback(uint16_t &portOut) {
-    int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    int fd = static_cast<int>(::socket(AF_INET, SOCK_STREAM, 0));
     CHECK(fd >= 0);
     sockaddr_in a{};
     a.sin_family = AF_INET;
@@ -59,19 +80,19 @@ struct Peer {
     uint16_t seq = 1;
     std::vector<uint8_t> rx;
 
-    explicit Peer(int listener) : fd(::accept(listener, nullptr, nullptr)) {
+    explicit Peer(int listener) : fd(accept_one(listener)) {
         CHECK(fd >= 0);
         ByteWriter hello;
         hello.u32(1);
         flap(kFlapSignon, hello.data());
     }
-    ~Peer() { ::close(fd); }
+    ~Peer() { close_socket(fd); }
     void flap(uint8_t channel, const std::vector<uint8_t> &payload) {
         auto wire = encode_flap({channel, seq++, payload});
         // Deliver in two pieces, because a real network may split a frame anywhere.
         size_t half = wire.size() / 2;
-        ::send(fd, wire.data(), half, MSG_NOSIGNAL);
-        ::send(fd, wire.data() + half, wire.size() - half, MSG_NOSIGNAL);
+        send_bytes(fd, wire.data(), half);
+        send_bytes(fd, wire.data() + half, wire.size() - half);
     }
     void snac(uint16_t family, uint16_t subtype, uint32_t request, const std::vector<uint8_t> &payload) {
         flap(kFlapSnacData, encode_snac({family, subtype, 0, request, payload}));
@@ -83,7 +104,7 @@ struct Peer {
                 rx.erase(rx.begin(), rx.begin() + static_cast<ptrdiff_t>(n));
                 return true;
             }
-            ssize_t r = ::recv(fd, tmp, sizeof(tmp), 0);
+            const int r = receive_bytes(fd, tmp, sizeof(tmp));
             if (r <= 0) return false;
             rx.insert(rx.end(), tmp, tmp + r);
         }
@@ -346,8 +367,8 @@ void test_session() {
     session.disconnect();
     auth.join();
     bos.join();
-    ::close(authSrv);
-    ::close(bosSrv);
+    close_socket(authSrv);
+    close_socket(bosSrv);
     std::puts("[PASS] Sign-on, refusals, notices during the handshake and messages");
 }
 
@@ -373,7 +394,7 @@ void test_roast() {
     CHECK(session.login_roast({"127.0.0.1", port}, "12345678", "icq99pass", where, problem));
     CHECK(where.screenName == "12345678" && where.bosPort == 5191);
     server.join();
-    ::close(srv);
+    close_socket(srv);
     std::puts("[PASS] ROAST sign-on for AIM 2.x and ICQ numbers");
 }
 
@@ -384,18 +405,18 @@ void test_bad_servers() {
     std::string problem;
     uint16_t port = 0;
     int srv = bind_loopback(port);
-    ::close(srv); // Nobody is listening here now.
+    close_socket(srv); // Nobody is listening here now.
     CHECK(!session.login_bucp({"127.0.0.1", port}, "a", "b", where, problem) && problem.find("connect") != std::string::npos);
 
     srv = bind_loopback(port);
-    std::thread silent([&] { ::close(::accept(srv, nullptr, nullptr)); int fd = ::accept(srv, nullptr, nullptr);
-                             ::usleep(600000); ::close(fd); });
+    std::thread silent([&] { close_socket(accept_one(srv)); int fd = accept_one(srv);
+                             rest(600); close_socket(fd); });
     CHECK(!session.login_bucp({"127.0.0.1", port}, "a", "b", where, problem)); // Hangs up at once
     CHECK(!session.login_bucp({"127.0.0.1", port}, "a", "b", where, problem) && problem.find("did not answer") != std::string::npos);
     silent.join();
 
-    std::thread web([&] { int fd = ::accept(srv, nullptr, nullptr); const char text[] = "HTTP/1.1 400 Bad Request\r\n\r\n";
-                          ::send(fd, text, sizeof(text) - 1, MSG_NOSIGNAL); char b[64]; while (::recv(fd, b, 64, 0) > 0) {} ::close(fd); });
+    std::thread web([&] { int fd = accept_one(srv); const char text[] = "HTTP/1.1 400 Bad Request\r\n\r\n";
+                          send_bytes(fd, text, sizeof(text) - 1); char b[64]; while (receive_bytes(fd, b, 64) > 0) {} close_socket(fd); });
     CHECK(!session.login_bucp({"127.0.0.1", port}, "a", "b", where, problem) && !session.is_connected());
     web.join();
 
@@ -403,10 +424,10 @@ void test_bad_servers() {
     std::atomic<bool> cancel{false};
     session.set_timeout(20000);
     session.set_cancel(&cancel);
-    std::thread hold([&] { int fd = ::accept(srv, nullptr, nullptr); ::usleep(200000); cancel = true; char b[64]; while (::recv(fd, b, 64, 0) > 0) {} ::close(fd); });
+    std::thread hold([&] { int fd = accept_one(srv); rest(200); cancel = true; char b[64]; while (receive_bytes(fd, b, 64) > 0) {} close_socket(fd); });
     CHECK(!session.login_bucp({"127.0.0.1", port}, "a", "b", where, problem) && problem == "Cancelled.");
     hold.join();
-    ::close(srv);
+    close_socket(srv);
     std::puts("[PASS] Missing, silent and unrelated servers, and cancelling");
 }
 
@@ -484,15 +505,19 @@ void test_live_client() {
     client.stop();
     auth.join();
     bos.join();
-    ::close(authSrv);
-    ::close(bosSrv);
+    close_socket(authSrv);
+    close_socket(bosSrv);
     std::puts("[PASS] Live client: list order, presence, one away reply, refused requests and sign-off reason");
 }
 
 } // namespace
 
 int main() {
-    std::setvbuf(stdout, nullptr, _IOLBF, 0);
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+#ifdef _WIN32
+    WSADATA wsa{};
+    CHECK(WSAStartup(MAKEWORD(2, 2), &wsa) == 0);
+#endif
     test_crypto();
     test_text();
     test_html();

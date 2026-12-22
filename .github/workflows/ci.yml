@@ -60,3 +60,29 @@ jobs:
 
       - name: Desktop under Wine, offline and on the server
         run: tools/check_desktop.sh build-win32
+
+      - name: Keep the programs for the next job
+        uses: actions/upload-artifact@v4
+        with:
+          name: win32
+          path: |
+            build-win32/*.exe
+            build-win32/*.dll
+            build-win32/*.ocm
+          retention-days: 1
+
+  # The same checks once more on Windows itself.
+  windows:
+    needs: real-server
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: win32
+          path: build-win32
+
+      - name: Library and desktop on Windows, offline and on the server
+        shell: bash
+        run: tools/check_desktop.sh build-win32
