@@ -55,6 +55,8 @@ enum Id {
     SelectAll,
     Close,
     Clear,
+    TypingNote,
+    AddPerson,
     ScreenName = 3001,
     Password,
     Help,
@@ -68,6 +70,8 @@ enum Id {
 HFONT Font(int height, bool bold = false, bool italic = false, bool underline = false);
 void Banner(HDC dc, RECT bounds, bool small);
 void SignOnLabels(HDC dc);
+// The Sign On window while it connects. Steps 1 to 3 follow the original's order.
+void SignOnProgress(HDC dc, int step);
 void Button(const DRAWITEMSTRUCT &item);
 HICON AppIcon();
 bool ValidateLocalArt(const std::wstring &path);

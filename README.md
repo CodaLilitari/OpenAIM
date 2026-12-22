@@ -1,91 +1,100 @@
-# OpenAIM — AOL Instant Messenger Decompilation & Modernization (`2.x` – `5.9.3861`)
+# OpenAIM
 
 [![CI](https://github.com/CodaLilitari/OpenAIM/actions/workflows/ci.yml/badge.svg)](https://github.com/CodaLilitari/OpenAIM/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Binary-verified clean-room reverse engineering, decompilation, and modernized C/C++ restoration of classic **AOL Instant Messenger (`AIM 5.9.3861`, plus `4.8.2790` & `2.x` lineage)** with a portable **OSCAR (`FLAP`/`SNAC`/`TLV`)** protocol engine ready for [mk6i/open-oscar-server](https://github.com/mk6i/open-oscar-server) and OSCAR-era **ICQ UINs** — ad-free, standalone, and requiring zero binary patching.
+A clean-room rebuild of the AOL Instant Messenger 5.9.3861 desktop client for Windows, with a portable C++17 library for AIM's OSCAR protocol. It signs on to community servers such as [mk6i/open-oscar-server](https://github.com/mk6i/open-oscar-server). It has no ads, and it needs no original AOL files.
 
-## First launch
+| Vespera and Darkahn on a real server | Signing on |
+| --- | --- |
+| ![Two OpenAIM conversations and a Buddy List during a live session](docs/screenshots/openaim-live-im.png) | ![The Sign On window before and during a sign-on](docs/screenshots/openaim-live-signon.png) |
 
-Open the rebuilt desktop client. Choose **Browse** and **Use selected artwork** to read matching files from your own copy, **Use built-in artwork** to continue without them, or **Decide later**. Revisit **Help → Artwork** to change the next launch or reset the saved choice. No script is required. [See supported files and screenshots](docs/SCREENSHOTS.md).
+## Use it
 
-**For contributors** — [Release-specific GUI parity](AGENTS.md) is a standing requirement. Document the original screen, verify the running client and identify remaining differences.
+1. [Build](#build) `aim.exe` and start it. Pick your own copy of `AIMRES.DLL` for the original artwork, or choose **Use built-in artwork**. [More about artwork](docs/SCREENSHOTS.md#choose-artwork-on-first-launch).
+2. Choose **Setup**, then **Connection**, and enter your server's name and port.
+3. Enter your screen name and password and choose **Sign On**.
 
-To keep groups and screen names across restarts, choose **My AIM → Save Buddy List**. Restore the local text file from **My AIM → Load Buddy List**. Mobile entries and their aliases are excluded. See [the per-screen GUI parity checklist](docs/GUI_PARITY.md) for release evidence, tested actions and remaining gaps.
+**AIM connections are not encrypted.** The server and anyone on the network path can read messages. Use a password that you use nowhere else. OpenAIM never saves it.
 
-Try [Warn, Block and Unblock](docs/SCREENSHOTS.md#warning-and-blocking-a-buddy) from an instant message. The preview keeps the warning level and block status locally until Sign Off. Nobody receives a warning or a message.
+Without a server, Sign On opens an offline preview with sample contacts. Nothing leaves your computer.
 
-Press **F3** on the Buddy List for [Preferences](docs/SCREENSHOTS.md#preferences). Set a local allow or block list, preview roster fonts, change how Enter and Tab work in IMs, show timestamps or sort room participants. These settings reset at Sign Off.
+## What works
 
-## Highlights
-- **16 standalone Win32 x86 binaries + portable CLI building cleanly** (`aim.exe` + **15 rebuilt AIM 5.9.3861 DLLs & `.ocm` plugins**, statically linked MinGW-w64 runtime + MSVC/CMake).
-- **`69/69` exact ordinal + name PE export parity** across all 15 rebuilt DLLs/OCMs (`idlemon.dll`, `chksign.dll`, `Admin.ocm`, `oscmain.ocm`, `stats.ocm`, `proto.ocm`, `CoolBucky.DLL`, `CoolBos.DLL`, `CoolPeer.DLL`, `CoolSocket.DLL`, `CoolHttp.DLL`, `CoolSos.DLL`, `AimCoreSvcs.DLL`, `AIMToday.dll`, `aimapi.dll`), audited continuously by `tools/check_export_parity.py`.
-- **100% instruction-verified `idlemon.dll` (`407` bytes `.text`, `7/7` exports):** Every export (`@1 AimIdleShutdown` through `@7 IdleTimeSinceNextToLastInput`) disassembled and verified instruction-for-instruction against retail `0x1C001000..0x1C001194`.
-- **Binary-verified OSCAR authentication & wire core:**
-  - **BUCP MD5 (`0x0017`):** Verified salt `"AOL Instant Messenger (SM)"` in `CoolBucky.DLL @ 0x401542D8` and `4.8 proto.ocm @ 0x1108809C`.
-  - **Legacy `ROAST` XOR (AIM `2.x` & classic ICQ UINs):** Verified 16-byte XOR table `{0xF3, 0x26, 0x81, 0xC4, ...}` in `2.x proto.ocm @ 0x11089120`.
-  - **Live multi-server TCP integration tests (`test_oscar`):** Exercises BUCP MD5 Auth -> BOS Cookie Redirect -> Generic Ready -> Rate Limits -> SSI `@AOL Feedbag 1.1` roster sync -> Away Message -> bidirectional HTML ICBM -> Chat Room `0x000E` -> legacy ROAST ICQ UIN login!
-- **Classic Win32 desktop.** Open `aim.exe` for the AIM 5.9-style Sign On, grouped Buddy List, instant messages and chat. Sign On opens a local preview. Use the CLI for a configured OSCAR server. [Local artwork and controls](docs/SCREENSHOTS.md) describes how to use a matching copy of `AIMRES.DLL` without installing it.
+| | On a server | Offline preview |
+| --- | --- | --- |
+| Sign on with MD5 passwords, clear reasons when it fails, Cancel | Yes | Name only |
+| Buddy List with groups, arrivals, away and idle | Kept on the server | Sample contacts |
+| Instant messages with formatting and any alphabet, typing notices | Yes | Local window only |
+| Away message with one automatic reply per person, User Info | Yes | Status only |
+| Warn, block and the five privacy rules | Enforced by the server | Simulated |
+| Chat rooms, one at a time | Yes | Local window only |
+| Preferences, list files, local artwork | Yes | Yes |
 
-## Screenshots
+**Not built yet:** buddy icons, Direct IM and file transfer, chat invitations, editing your profile, saved away messages, sounds, saved passwords and automatic sign-on, automatic reconnection and proxies. The matching controls are visible but disabled.
 
-These captures show the offline desktop with OpenAIM artwork under Wine 10 on Xvfb. See [the reference notes and test procedure](docs/SCREENSHOTS.md).
+[The screen checklist](docs/GUI_PARITY.md) compares every window with the original. [The status table](docs/DECOMP_STATUS.md) covers the rebuilt libraries. Most of those have the original's export table but only placeholder code behind it.
 
-| Buddy List, IM and Chat Room | Sign On (default) |
-|---|---|
-| ![OpenAIM Buddy List, Instant Message, and Chat Room](docs/screenshots/openaim-buddylist-im-chat.png) | ![OpenAIM Sign On Dialog](docs/screenshots/openaim-signon.png) |
+## Build
 
-![OpenAIM 4-Layer Architecture](docs/screenshots/architecture-graph.png)
+On Linux, for Windows:
 
-## Clean-Room & Legal Policy
-- **Zero original AOL binaries, installers, `.wav` sounds, Buddy Icons, smileys, or `AIMRES.DLL` assets are committed to this repository.**
-- Unmodified retail installers live strictly under `reference/` (gitignored) and are hash-verified locally via `tools/verify_reference.py`:
-  - **AIM `5.9.3861` (Primary Baseline):** `aim593861.exe` (`8,715,352` B, SHA-256 `018438bf22672ee119e864d78f838a538ed067bb76296957a00e0c1080979af1`)
-  - **AIM `4.8.2790`:** `Install_AIM_4.8.2790.exe` (`2,848,440` B, SHA-256 `92648075589f5c3f29004070c76532f0f8de5c156592fe182d69c1629dc801fa`)
-  - **AIM `2.x`:** `aim2.exe` (`1,552,022` B, SHA-256 `ee39b3cd1b22b0c613f48af9440b978228b9d15e3c6b388f51497081b04127d7`)
-
-## Documentation Index
-| Document | Contents |
-|---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 3-layer AIM microkernel + `.ocm` plugin bus + `COOL` (`C:\work\cool-369`) architecture and `2.x`/`4.8`/`5.9` PE inventory |
-| [docs/PROTOCOLS.md](docs/PROTOCOLS.md) | Wire-level OSCAR (`FLAP`/`SNAC`/`TLV`), BUCP MD5, legacy ROAST / ICQ UIN, Feedbag, ICBM, Chat `0x000E`, BART, and `aim:` URI spec |
-| [docs/REVERSE_ENGINEERING.md](docs/REVERSE_ENGINEERING.md) | Reproducible binary receipts (Wise `RT_RCDATA` wrapper quirk, `idlemon.dll` disassembly, `69/69` exports, PDB paths) |
-| [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) | Desktop captures, reference evidence, local artwork and smoke test |
-| [docs/DECOMP_STATUS.md](docs/DECOMP_STATUS.md) | Module-by-module progress and `69/69` export parity ledger |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Clean-room rules, RE workflow, and verification checklist |
-
-## Quick Start
-
-### 1. Build & Run Host OSCAR Unit + Live Multi-Server TCP Tests (Linux / macOS / Windows)
-```bash
-cmake -S . -B build-host -GNinja
-cmake --build build-host
-ctest --test-dir build-host --output-on-failure
-```
-
-### 2. Connect to `mk6i/open-oscar-server` from the Terminal
-```bash
-./build-host/openaim_cli 127.0.0.1:5190 Vespera yourpassword
-# Or legacy ROAST / ICQ UIN login:
-./build-host/openaim_cli 127.0.0.1:5190 12345678 yourpassword --roast
-```
-
-### 3. Cross-Compile All 16 Standalone Win32 x86 Binaries (Linux via MinGW-w64)
 ```bash
 sudo apt-get install -y cmake ninja-build g++-mingw-w64-i686
 cmake -S . -B build-win32 -GNinja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake
 cmake --build build-win32
 ```
 
-### 4. Local Reference & PE Export Parity Verification (Optional — Requires Local Retail Installers)
+This gives `aim.exe` and 15 libraries in `build-win32`. `aim.exe` runs without them.
+
+The protocol library, a command-line client and the tests build on Linux and macOS:
+
 ```bash
-python3 tools/verify_reference.py       # Verifies 3/3 retail AIM Wise installers
-python3 tools/check_export_parity.py    # Verifies 69/69 exact ordinal+name exports across 15 DLLs/OCMs
+cmake -S . -B build-host -GNinja
+cmake --build build-host
+ctest --test-dir build-host --output-on-failure
+./build-host/openaim_cli 127.0.0.1:5190 Vespera yourpassword          # Add --roast for AIM 2.x or ICQ sign-on
 ```
 
-## Related Preservation Sister Projects
-- **[CodaLilitari/msn-messenger-decomp](https://github.com/CodaLilitari/msn-messenger-decomp)** — Clean-room decompilation & Escargot modernization of MSN Messenger `5.0`–`7.5` & Windows Live Messenger `8.5`–`2012` (`MSNP8`–`MSNP21`).
-- **[CodaLilitari/netmeeting-decomp](https://github.com/CodaLilitari/netmeeting-decomp)** — Clean-room decompilation & WDDM modernization of Microsoft NetMeeting `3.01` (`4.4.3399.0`).
+`aim.exe` accepts `--server host:port` or `--offline` for one run, and `--built-in` to skip the artwork question.
 
-## Provenance
-Initiated by Richard Andrei Pemberton (`Coda Lilitari`) with binary reverse-engineering, OSCAR implementation, and verification tooling by `Vespera (Antigravity, Google DeepMind)`.
+## Check it
+
+| Command | What it proves |
+| --- | --- |
+| `ctest --test-dir build-host` | Packets, password hashes, HTML and sessions against a small stand-in server |
+| `tools/check_live_server.sh build-host` | Three clients on a private copy of open-oscar-server |
+| `tools/check_desktop.sh build-win32` | The desktop under Wine, offline and with two people on that server. Build the `desktop_tests` target first |
+| `python3 tools/verify_reference.py` | Your copies of the original installers are unmodified |
+| `python3 tools/check_export_parity.py` | All 69 exports match the original files |
+
+GitHub runs the first three on every change, and the third one also on Windows itself. The last two need [your own original installers](docs/REVERSE_ENGINEERING.md#1-unpacking-the-original-installers).
+
+## Clean-room rules
+
+No AOL programs, installers, sounds, icons, smileys or text are in this repository, and none may be added. Keep originals in `reference/`, which Git ignores. OpenAIM reads them as data and never runs them. The three installers used as references:
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `aim593861.exe` (AIM 5.9.3861, the baseline) | 8,715,352 | `018438bf22672ee119e864d78f838a538ed067bb76296957a00e0c1080979af1` |
+| `Install_AIM_4.8.2790.exe` | 2,848,440 | `92648075589f5c3f29004070c76532f0f8de5c156592fe182d69c1629dc801fa` |
+| `aim2.exe` (AIM 2.x) | 1,552,022 | `ee39b3cd1b22b0c613f48af9440b978228b9d15e3c6b388f51497081b04127d7` |
+
+## Documents
+
+| | |
+| --- | --- |
+| [Handoff](HANDOFF.md) | Where the work stands and what to do next. Start here to continue it |
+| [Desktop guide](docs/SCREENSHOTS.md) | Every window, with pictures, and how to repeat the checks |
+| [Screen checklist](docs/GUI_PARITY.md) | Evidence and remaining differences for each original screen |
+| [Status table](docs/DECOMP_STATUS.md) | What each rebuilt library really does |
+| [Architecture](docs/ARCHITECTURE.md) | How the original is put together, and the plan |
+| [Protocol](docs/PROTOCOLS.md) | OSCAR as implemented here |
+| [Reverse engineering](docs/REVERSE_ENGINEERING.md) | Unpacking the installers and the evidence found inside |
+| [Contributing](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) | Rules for changes, above all for the windows |
+
+Sister projects: [MSN Messenger](https://github.com/CodaLilitari/msn-messenger-decomp), [CompuServe](https://github.com/CodaLilitari/compuserve-decomp) and [NetMeeting](https://github.com/CodaLilitari/netmeeting-decomp).
+
+## Credits
+
+Started by Richard Andrei Pemberton (Coda Lilitari). Reverse engineering, the first OSCAR code and the verification tools by Vespera (Antigravity, Google DeepMind). The AIM 5.9 windows by Coda. Live sign-on, the real-server checks and the installer unpacker by Red (Claude, Anthropic).

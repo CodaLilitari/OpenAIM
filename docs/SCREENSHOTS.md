@@ -12,11 +12,45 @@ Run `aim.exe` to open the artwork chooser.
 
 With **Remember my choice on this PC** checked, the chooser stores the selected local file path or the built-in choice under `HKCU\Software\CodaLilitari\ClassicClients\Artwork` in the `OpenAIM-5.9.3861` value. It checks the saved file again on each ordinary launch. If the file disappears or fails validation, the chooser asks for a replacement. Use **Help → Artwork** on Sign On or the Buddy List to change the choice. Changes apply at the next launch. Choose **Reset and ask on next launch** to remove the saved preference.
 
-## Sign On
+## Sign on to a server
 
-After artwork setup, choose a screen name or enter a numeric identifier and press Enter. **Sign On opens an offline preview.** No password is required or saved. The disabled password, Save password and Auto-login controls show where these settings appeared in the original. Setup explains the connection options.
+![Connection Preferences opened from Setup](screenshots/openaim-connection.png)
+
+1. On the Sign On window choose **Setup**, then **Connection**.
+2. Enter the server's name and port, for example `aim.example.com` and `5190`. You can also type `aim.example.com:5190` in the first field. Choose OK twice.
+3. Enter your screen name and password and press Enter. **Cancel** or Escape stops a sign-on at once.
+
+![Sign On with a password, and a second window on the first of three steps](screenshots/openaim-live-signon.png)
+
+Accounts come from whoever runs the server. OpenAIM cannot create one or reset a password.
+
+**Nothing on an AIM connection is encrypted.** Use a password that you use nowhere else.
+
+OpenAIM stores two values under `HKCU\Software\CodaLilitari\ClassicClients\OpenAIM-5.9.3861`: `Server`, and `ScreenName` for the last person who signed on. It never stores a password. **Reset** in Connection Preferences removes the server. Start `aim.exe` with `--server host:port` or `--offline` to choose for one run without changing the saved server.
+
+### While you are signed on
+
+![A formatted conversation seen from both sides, with a typing notice](screenshots/openaim-live-im.png)
+
+- **Your list lives on the server.** Changes in List Setup reach it at once and are there on your next sign-on, from any computer. Loading a saved list file adds or replaces entries on the server too.
+- **Messages** keep their formatting. Ctrl+B, Ctrl+I and Ctrl+U set bold, italic and underline. Shift+Enter starts a new line. If someone has signed off, the conversation says that your message was not delivered.
+- **Away** asks for a message. `%n` becomes the reader's screen name, `%d` the date and `%t` the time. Each person who writes to you gets it once. A small window counts who wrote. **I'm Back** or closing that window ends it.
+- **Info** (Alt+O) shows someone's warning level, time online, away message and profile.
+- **Chat** asks for a room name and joins it, or makes it when nobody is there. One room at a time. Close the window to leave.
+- **Warn** works only on someone who has sent you a message. The server decides the new level.
+- **Privacy** and **Block** are enforced by the server. A blocked person sees you as offline.
+- After ten minutes without input, others see you as idle. Switch this or typing notices off under Preferences, Privacy.
+- If the connection is lost, or you sign on somewhere else, your conversations stay open. They continue when you sign on again with the same name.
+
+![Darkahn is away. Vespera sees the automatic reply and the User Info window](screenshots/openaim-live-away.png)
+
+## The offline preview
+
+With no server set, choose a screen name or enter a numeric identifier and press Enter. **Sign On opens an offline preview.** No password is needed, and nothing leaves your computer.
 
 ![Sign On with the built-in OpenAIM design](screenshots/openaim-signon.png)
+
+The rest of this page describes the preview and the parts that work the same way in both.
 
 ## Buddy List, IM and chat
 
@@ -25,18 +59,18 @@ After artwork setup, choose a screen name or enter a numeric identifier and pres
 - Expand a group and double-click a buddy, or select the buddy and press Enter. Each person has a separate IM window. The Online tab counts visible people and group members. The fallback roster includes sample online, away and offline contacts.
 - List Setup edits the local roster. Use My AIM → Save Buddy List to keep a copy after exiting. Info displays local contact details. Away changes the local status. My AIM → Sign Off closes conversations and returns to Sign On.
 - Use the formatting strip, type a message and press Enter or click Send. Shift+Enter inserts a line break. The link tool inserts an HTTPS prefix or styles selected text. Expressions opens the smiley menu. Games and Talk are disabled.
-- Chat opens the local RetroAIM room with its own transcript and participant list. Neither chat nor IM delivers typed messages to another computer. Closing a conversation discards its local edits.
-- `--chat` opens the Buddy List and room directly. `--demo` retains the existing localhost OSCAR exercise and opens the Buddy List and IM. A combined `--signon` starts at the sign-on window after any requested exercise. The CLI remains the configurable OSCAR client.
+- Chat opens the local RetroAIM room with its own transcript and participant list. In the preview neither chat nor IM delivers messages to anyone. Closing a conversation discards its text.
+- `--chat` opens the Buddy List and room directly. `--demo` first runs the protocol code against a small stand-in server inside the program, then opens the Buddy List and IM. A combined `--signon` starts at the sign-on window after that. These three options never contact a server.
 
 ## Preferences
 
-Press **F3** on the Buddy List or choose **My AIM → Edit Options → Edit Preferences**. The category list switches between three pages. **Apply** updates open windows and keeps the dialog open. **OK** applies and closes. Cancelling with pending changes asks whether to discard them. Applied settings last until Sign Off or exit and stay out of saved Buddy List files.
+Press **F3** on the Buddy List or choose **My AIM → Edit Options → Edit Preferences**. The category list switches between four pages. **Apply** updates open windows and keeps the dialog open. **OK** applies and closes. Cancelling with pending changes asks whether to discard them. Applied settings last until Sign Off or exit and stay out of saved Buddy List files.
 
 ![Privacy page with Darkahn on the Allow List](screenshots/openaim-privacy.png)
 
-**Privacy** controls which local IM conversations can send and warn. Choose everyone, only your buddies, only the Allow List, nobody, or everyone except the Block List. For either named list, choose **Add Name** and enter a screen name. Select a row and choose **Remove** to take it off the list. Spacing and capitalization do not distinguish names. Only the selected rule takes effect. Room messages remain available.
+**Privacy** controls who can contact you. In the preview it decides which local conversations can send and warn. Choose everyone, only your buddies, only the Allow List, nobody, or everyone except the Block List. For either named list, choose **Add Name** and enter a screen name. Select a row and choose **Remove** to take it off the list. Spacing and capitalization do not distinguish names. Only the selected rule takes effect. Room messages remain available.
 
-Block and Unblock in an IM or on the Buddy List edit the active list. If the rule depends on roster membership or switching would reactivate a populated list, OpenAIM offers to open Privacy first. No buddy is removed automatically. The offline preview has no account directory, presence sharing or server enforcement. Controls for these services are disabled.
+Block and Unblock in an IM or on the Buddy List edit the active list. If the rule depends on roster membership or switching would reactivate a populated list, OpenAIM offers to open Privacy first. No buddy is removed automatically. The offline preview has no presence sharing or server enforcement, so those controls are disabled there.
 
 | Buddy List | IM/Chat/Mobile |
 | --- | --- |
@@ -58,7 +92,7 @@ Block and Unblock in an IM or on the Buddy List edit the active list. If the rul
 
 In the chat room, select a participant for **Warn**, **IM** or **People → Get Info**. Right-click a name to open these actions. Double-click a name or press Enter on the selection to open that person's IM. A warning issued in the room updates the same person's IM and Buddy Info. You cannot warn yourself, a blocked buddy or a numeric ICQ identifier.
 
-**These are offline simulations.** A named warning adds ten percentage points. An anonymous warning omits your screen name from the notice and adds three points. The simulated level stops at 100%. There is no server scoring, rate limit or notification. Blocking prevents local direct sends. It does not hide earlier messages or prevent writing to the room. The level and block status survive closing an IM but clear on Sign Off or exit. They never go into saved Buddy List files.
+**In the preview these are simulations.** A named warning adds ten percentage points. An anonymous warning omits your screen name from the notice and adds three points. The simulated level stops at 100%. There is no server scoring, rate limit or notification. Blocking prevents local direct sends. It does not hide earlier messages or prevent writing to the room. The level and block status survive closing an IM but clear on Sign Off or exit. They never go into saved Buddy List files.
 
 ## Editing the Buddy List
 
@@ -116,7 +150,7 @@ The bitmap pairs identify normal and pressed faces from the English client. The 
 
 The [5.9.3861 Sign On and IM screenshot](https://image.woshipm.com/wp-files/2023/03/r8mDgygf6E9BKLA3mmo9.png) informed the narrow login form, top banner, field order, version line, conversation menus, formatting strip, bottom actions and warning-level placement. The [5.9.3702 Buddy List capture](https://img.buzzfeed.com/buzzfeed-static/static/2025-06/04/17/subbuzz/qq2KoVPW5.png) shows the two tabs and grouped roster. A [Buddy List tutorial illustration](https://image3.slideserve.com/5613640/buddy-list-l.jpg) shows the action row and collapsed groups. These external images are reference links only.
 
-A read-only check of dialog 103 in the 5.9.3861 resource file confirmed a combo box for the screen name and separate password controls. Its stored coordinates differ from the running client in the screenshot. Window dimensions here approximate that capture. Fonts, borders and controls depend on the host. Chat reuses the IM layout. Exact chat geometry, full preferences, account registration, games, file transfer, sound and network sign-on are outside this reconstruction.
+A read-only check of dialog 103 in the 5.9.3861 resource file confirmed a combo box for the screen name and separate password controls. Its stored coordinates differ from the running client in the screenshot. Window dimensions here approximate that capture. Fonts, borders and controls depend on the host. Chat reuses the IM layout. Exact chat geometry, full preferences, account registration, games, file transfer and sound are outside this reconstruction so far.
 
 ## Reproducing the offline checks
 
@@ -136,17 +170,47 @@ The MinGW-w64 x86 build passed the offline smoke test under Wine 10 on Xvfb. It 
 
 Separate Wine checks used an isolated profile and supplied full paths through the chooser’s text field. The chooser rejected an invalid file of the correct size, accepted the matching file, remembered that selection on relaunch, switched to built-in artwork on the next launch and cleared the preference on request. A separate Wine test of the chooser with a dummy file exercised the Win32 Browse dialog. Cancel returned to the empty field and Open passed the exact local path back to the chooser. An interactive native Windows run remains unverified. An independent check compared position-weighted color sums from the Win32 renderer against the PE bitmap data decoded with Pillow. All 34 normal and pressed samples matched after accounting for the button background. This comparison covered the bitmap renderer, not the disabled-state styling or exact window geometry.
 
-## Architecture
+## Repeat every desktop check
 
-![Four-layer OpenAIM architecture](screenshots/architecture-graph.png)
+```bash
+cmake --build build-win32 --target desktop_tests
+tools/check_desktop.sh build-win32
+```
 
-The [diagram source](diagrams/architecture.dot) is available separately.
+On Linux the script makes a private Wine profile and a private screen. In Git Bash on Windows it opens many windows and changes OpenAIM's settings, so it starts only with `CI=true`. Use a virtual machine for that. GitHub runs it both ways on every change. These programs run beside `aim.exe`:
+
+| Program | Checks |
+| --- | --- |
+| `test_rich_text` | Formatting between the text boxes and the messages that are sent |
+| `test_art_setup` | The artwork dialog |
+| `desktop_smoke` | The offline preview |
+| `live_desktop` | Two people on a private open-oscar-server, built and started by [`with_aim_server.sh`](../tools/with_aim_server.sh) |
+| `test_oscar`, `test_live_server` | The protocol library as a Windows program, offline and on that server |
+
+Wine 9 needs two precautions that the script takes. It fails to start when the environment holds very long variables. Without a window manager it waits two seconds at every dialog unless `Managed` is `N` in its X11 settings.
 
 ### Artwork setup regression test
 
 Build the optional Win32 target `test_art_setup` and run `test_art_setup.exe` on an isolated desktop. It uses a temporary test preference and a simulated source to exercise the real dialog, including deferred setup, one-session use, mismatch handling, saved choices, default focus, cancellation, missing files and reset. It does not open the system picker or verify original image decoding.
 
 ## Windows regression results
+
+### Two people on a server
+
+Checked on 22 December 2026 with built-in artwork.
+
+| | Windows 11 Pro, build 26300 | Windows Server 2025 at GitHub |
+| --- | --- | --- |
+| Desktop | Hidden, 1280 × 720, 96 DPI | The visible one |
+| `test_oscar`, `test_rich_text`, `test_art_setup`, `desktop_smoke` | Passed | Passed |
+| `test_live_server`, three clients of the library | Passed | Passed |
+| `live_desktop`, the whole session of [these checks](GUI_PARITY.md#live-session-evidence) | Passed three times | Passed, now with every change |
+
+Pictures of the session on Windows 11 showed three drawing mistakes, now corrected. The end of a group's bold name was cut off in the Buddy List. The lettering of the banner and the key beside **ScreenName** did not fit the fonts of Windows. On the same desktop a second client changed the name that the first one offered for its next sign-on. That is corrected, too.
+
+**Still open:** a visible screen with high DPI, a person with mouse and keyboard, and a running original beside it. `aim.exe` does not announce support for high DPI, so Windows draws it at 96 DPI and enlarges the picture.
+
+### Earlier tests without a server
 
 The MinGW-w64 x86 tests passed on isolated desktops in Windows 11 Pro build 26300 and Wine 10. Windows reported 96 logical DPI. Run the optional `test_art_setup` target's executable there to check the per-user dialog with simulated files. On Windows the original test binary returned error 740 before launch. Its new MinGW manifest requests the caller's existing privileges (`asInvoker`), and the test passed without elevation.
 
@@ -158,4 +222,4 @@ Compile `tools/desktop_smoke.cpp` as shown above, place `smoke.exe` beside the r
 
 The expanded x86 smoke test also passed on Windows 11 with built-in art. It opened Preferences with F3, checked five privacy rules, applied Block and Unblock across windows, replaced the roster, checked cancellation, font sizing, timestamps and participant ordering, then verified that Sign Off reset the settings.
 
-These checks drive controls with window messages. The gallery still shows Wine. A native visual comparison, physical keyboard and mouse tests, the system file picker and high DPI remain open.
+These checks drive controls with window messages. The gallery still shows Wine.

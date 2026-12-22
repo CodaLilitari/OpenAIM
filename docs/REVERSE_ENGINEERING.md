@@ -1,13 +1,34 @@
-# OpenAIM Reverse Engineering Receipts (`AIM 2.x` / `4.8.2790` / `5.9.3861`)
+# Reverse engineering notes
 
-Every export ordinal, calling convention, PDB path, and protocol secret in OpenAIM was verified directly against unmodified Archive.org retail installers (`tools/verify_reference.py`).
+Export numbers, calling conventions and protocol constants come from the unmodified installers, checked with `tools/verify_reference.py`.
 
-## 1. AOL Wise Installer Wrapper Quirk (`RT_RCDATA #101`)
-Retail AIM `4.8.2790`, `5.1.3036`, `5.5.3595`, and `5.9.3861` ship wrapped inside a 512-byte `.text` stub EXE whose `.rsrc` section declares `RT_RCDATA #101` with a nominal size of **`32` bytes** (`MZ\x90\x00...`), while the full inner 32-bit Wise Installation System EXE (`2.8`–`8.7` MB) spans from that resource's file offset to the end of `.rsrc`. Inside the inner Wise EXE overlay (`0x3A00`), all files are stored as sequential raw deflate (`wbits = -15`) streams with 4-byte CRC32 trailers — unpacking cleanly in pure Python (`aim-2.x`: `42` PEs, `aim-4.8.2790`: `69` PEs, `aim-5.9.3861`: `95` PEs).
+## 1. Unpacking the original installers
+
+Put your own copies in `reference/downloads`, then:
+
+```bash
+python3 tools/extract_installer.py reference/downloads/aim593861.exe reference/extracted/aim-5.9.3861
+python3 tools/extract_installer.py reference/downloads/Install_AIM_4.8.2790.exe reference/extracted/aim-4.8.2790
+python3 tools/extract_installer.py reference/downloads/aim2.exe reference/extracted/aim-2.x
+python3 tools/verify_reference.py
+pip install pefile && python3 tools/check_export_parity.py build-win32
+```
+
+The unpacker needs only Python. It never runs the installer, checks every file's checksum and writes a `manifest.tsv` with each file's original place.
+
+| Installer | Stored files | Programs and libraries among them |
+| --- | ---: | ---: |
+| AIM 2.x | 70 | 43 |
+| AIM 4.8.2790 | 117 | 69 |
+| AIM 5.9.3861 | 149 | 96 |
+
+**How they are built.** AIM 4.8 and later wrap a Wise installer in a small program. Resource `RT_RCDATA #101` claims to be 32 bytes long but marks where the inner program starts, at file offset `0x1280`. AIM 2.x has no wrapper.
+
+Behind the inner program come a short header and the files, one after another. Each is a raw deflate stream followed by its CRC-32. Sometimes one zero byte sits between them. The first or second stream is the install script. For each file it holds a record: start (4 bytes), end (4), date (2), time (2), size (4), 20 unused bytes, CRC-32 (4), then a path such as `%MAINDIR%\aim.exe`. A digital signature can follow the last file.
 
 ---
 
-## 2. 100% Instruction-Verified Module: `idlemon.dll` (`5.9.3861`)
+## 2. `idlemon.dll` (`5.9.3861`), compared function by function
 - **Retail ImageBase:** `0x1C000000`, `.text` = `407` bytes, `7` exports.
 - **Globals (`.data`):**
   - `0x1C003000`: `g_dwPid` (`GetCurrentProcessId()`)
@@ -26,7 +47,7 @@ Retail AIM `4.8.2790`, `5.1.3036`, `5.5.3595`, and `5.9.3861` ship wrapped insid
 
 ---
 
-## 3. Verified Protocol Secrets & Preserved AOL PDB Paths
+## 3. Protocol constants and build paths
 - **AIM `2.x` `proto.ocm`** (`0x11080000`): `ROAST` 16-byte XOR table at **`0x11089120`** (`F3 26 81 C4 39 86 DB 92 71 A3 B9 E6 53 7A 95 7C`), `login.oscar.aol.com`.
 - **AIM `4.8.2790` `proto.ocm`** (`0x11080000`): BUCP MD5 salt `"AOL Instant Messenger (SM)"` at **`0x1108809C`** (and in `CoolBucky.DLL @ 0x4015A608`).
 - **AIM `5.9.3861` `CoolBucky.DLL`** (`0x40140000`): BUCP MD5 salt `"AOL Instant Messenger (SM)"` at **`0x401542D8`**; PDB `C:\work\cool-369\dist\Win32\release\CoolBucky.pdb`.
@@ -37,5 +58,16 @@ Retail AIM `4.8.2790`, `5.1.3036`, `5.5.3595`, and `5.9.3861` ship wrapped insid
 
 ---
 
-## 4. Automated Export Parity (`tools/check_export_parity.py` — `69/69`)
-All 15 rebuilt AIM 5.9.3861 DLLs & OCMs (`idlemon.dll`, `chksign.dll`, `Admin.ocm`, `oscmain.ocm`, `stats.ocm`, `proto.ocm`, `CoolBucky.DLL`, `CoolBos.DLL`, `CoolPeer.DLL`, `CoolSocket.DLL`, `CoolHttp.DLL`, `CoolSos.DLL`, `AimCoreSvcs.DLL`, `AIMToday.dll`, `aimapi.dll`) are continuously checked against retail PE export directories for 100% ordinal + name identity.
+## 4. Export tables
+
+`tools/check_export_parity.py` compares the 69 names and numbers in the 15 rebuilt libraries with the originals. A match says nothing about the code behind them. See [the status table](DECOMP_STATUS.md).
+
+## 5. Keyboard shortcuts in `AIMRES.DLL`
+
+Accelerator tables and strings of the English 5.9.3861 file:
+
+| Where | Shortcuts |
+| --- | --- |
+| Messages (table 100, strings 321 to 323) | Ctrl+B, Ctrl+I and Ctrl+U for bold, italic and underline. Alt+O Info. Alt+A Add to Buddy List. F2 Timestamp. |
+| Buddy List (table 102) | Alt+O Info, Alt+I Instant Message, Alt+C Chat Invitation, Alt+T Talk, Alt+S List Setup |
+| List Setup (table 103) | Alt+B Add Buddy, Alt+M Mobile, Alt+G Group |

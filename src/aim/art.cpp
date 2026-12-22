@@ -25,13 +25,23 @@ struct PenAndBrush {
 };
 
 void Text(HDC dc, RECT r, const char *s, COLORREF color, int size, bool bold = false, bool italic = false,
-          bool underline = false) {
+          bool underline = false, UINT align = DT_CENTER) {
     HFONT f = Font(size, bold, italic, underline);
     auto old = SelectObject(dc, f);
     SetTextColor(dc, color);
-    DrawTextA(dc, s, -1, &r, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+    DrawTextA(dc, s, -1, &r, DT_SINGLELINE | align | DT_VCENTER);
     SelectObject(dc, old);
     DeleteObject(f);
+}
+
+int Width(HDC dc, const char *s, int size, bool bold, bool italic) {
+    HFONT f = Font(size, bold, italic);
+    auto old = SelectObject(dc, f);
+    SIZE extent{};
+    GetTextExtentPoint32A(dc, s, lstrlenA(s), &extent);
+    SelectObject(dc, old);
+    DeleteObject(f);
+    return extent.cx;
 }
 
 void Shape(HDC dc, COLORREF color, std::initializer_list<POINT> path) {
@@ -232,14 +242,17 @@ void Banner(HDC dc, RECT r, bool small) {
     const int width = r.right - r.left;
     if (small) {
         if (!LocalBadge(dc, r.left + 6, r.top + 7)) Comet(dc, r.left + 3, r.top + 4, 55);
-        Text(dc, {r.left + 58, r.top + 8, r.right, r.top + 35}, "OpenAIM", RGB(255, 255, 255), 19, true,
+        Text(dc, {r.left + 57, r.top + 8, r.right - 3, r.top + 35}, "OpenAIM", RGB(255, 255, 255), 18, true,
              true);
         Text(dc, {r.left + 55, r.top + 31, r.right, r.bottom - 7}, "Messenger", RGB(255, 255, 255), 13,
              true, true);
     } else {
-        Comet(dc, r.left + (width - 119) / 2, r.top + 5, 119);
+        // User Info uses the same design as a narrow side panel.
+        const bool narrow = width < 160;
+        const int size = narrow ? width - 24 : 119;
+        Comet(dc, r.left + (width - size) / 2, r.top + (narrow ? 12 : 5), size);
         r.top = r.bottom - 38;
-        Text(dc, r, "OpenAIM Messenger", RGB(255, 255, 255), 17);
+        Text(dc, r, narrow ? "OpenAIM" : "OpenAIM Messenger", RGB(255, 255, 255), 17);
     }
 }
 
@@ -248,13 +261,31 @@ void SignOnLabels(HDC dc) {
     Banner(dc, {9, 6, 213, 167}, false);
     RECT edge{4, 174, 218, 176};
     DrawEdge(dc, &edge, EDGE_ETCHED, BF_TOP);
-    Text(dc, {11, 177, 99, 193}, "ScreenName", RGB(42, 46, 105), 13, true, true);
+    constexpr char word[] = "ScreenName";
+    Text(dc, {11, 177, 140, 193}, word, RGB(42, 46, 105), 13, true, true, false, DT_LEFT);
+    // The key follows the word, which is wider in Tahoma than in the fonts that replace it.
+    const int x = 13 + Width(dc, word, 13, true, true);
     SetDCPenColor(dc, RGB(139, 17, 17));
     Shape(dc, RGB(193, 42, 29),
-          {{99, 184}, {123, 184}, {123, 186}, {119, 186}, {119, 189}, {116, 189}, {116, 187}, {99, 187}});
-    Oval(dc, RGB(193, 42, 29), 94, 181, 9, 9);
-    Oval(dc, RGB(254, 255, 245), 96, 183, 5, 5);
+          {{x + 5, 184}, {x + 29, 184}, {x + 29, 186}, {x + 25, 186}, {x + 25, 189}, {x + 22, 189}, {x + 22, 187}, {x + 5, 187}});
+    Oval(dc, RGB(193, 42, 29), x, 181, 9, 9);
+    Oval(dc, RGB(254, 255, 245), x + 2, 183, 5, 5);
     Text(dc, {12, 239, 81, 256}, "Password", ink, 13, true);
+    Text(dc, {0, 381, 222, 401}, "Version: 5.9.3861", ink, 11);
+}
+
+void SignOnProgress(HDC dc, int step) {
+    PenAndBrush state(dc);
+    Banner(dc, {9, 6, 213, 167}, false);
+    RECT edge{4, 174, 218, 176};
+    DrawEdge(dc, &edge, EDGE_ETCHED, BF_TOP);
+    const char *steps[] = {"1. Connecting...", "2. Verifying name and password...", "3. Starting services..."};
+    for (int i = 0; i < 3; ++i) {
+        const int y = 200 + i * 36;
+        if (i + 1 == step) Comet(dc, 10, y - 4, 24);
+        Text(dc, {40, y, 220, y + 18}, steps[i], i < step ? ink : GetSysColor(COLOR_GRAYTEXT), 11, i + 1 == step,
+             false, false, DT_LEFT);
+    }
     Text(dc, {0, 381, 222, 401}, "Version: 5.9.3861", ink, 11);
 }
 

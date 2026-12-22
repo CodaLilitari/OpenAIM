@@ -52,6 +52,12 @@ ARCHIVES = [
 ]
 
 
+def present(path):
+    """Windows ignores letter case in file names, and the installers do not agree on it."""
+    folder, name = os.path.split(path)
+    return os.path.isdir(folder) and name.lower() in {n.lower() for n in os.listdir(folder)}
+
+
 def main() -> int:
     ok_count = 0
     for item in ARCHIVES:
@@ -65,9 +71,11 @@ def main() -> int:
         if s1 != item["sha1"] or s256 != item["sha256"]:
             print(f"[HASH FAIL] {item['name']}: sha1={s1} sha256={s256}")
             return 2
-        missing = [r for r in item["required"] if not os.path.isfile(os.path.join(EXT, r))]
+        missing = [r for r in item["required"] if not present(os.path.join(EXT, r))]
         if missing:
             print(f"[EXTRACT MISSING] {item['name']}: {', '.join(missing)}")
+            print("Unpack it first: python3 tools/extract_installer.py reference/downloads/" + item["name"] +
+                  " reference/extracted/" + item["required"][0].split(os.sep)[0])
             return 3
         print(f"[PASS] {item['name']:26s} ({len(data):>9,} B) sha256={s256[:16]}...  {len(item['required'])} core modules")
         ok_count += 1

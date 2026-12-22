@@ -9,6 +9,7 @@ struct Contact {
     bool online = true;
     bool away = false;
     std::string mobile{};
+    bool idle = false;
 };
 
 // Dialogs 134 and 135 implement explicit local export and import only.
