@@ -68,7 +68,7 @@ ctest --test-dir build-host --output-on-failure
 | `python3 tools/verify_reference.py` | Your copies of the original installers are unmodified |
 | `python3 tools/check_export_parity.py` | All 69 exports match the original files |
 
-GitHub runs the first three on every change. The last two need [your own original installers](docs/REVERSE_ENGINEERING.md#1-unpacking-the-original-installers).
+GitHub runs the first three on every change, and the third one also on Windows itself. The last two need [your own original installers](docs/REVERSE_ENGINEERING.md#1-unpacking-the-original-installers).
 
 ## Clean-room rules
 

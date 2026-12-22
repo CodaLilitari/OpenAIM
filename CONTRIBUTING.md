@@ -27,7 +27,7 @@ tools/check_live_server.sh build-host        # Needs Go and curl. Downloads the 
 
 cmake -S . -B build-win32 -GNinja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake
 cmake --build build-win32 --target all desktop_tests
-tools/check_desktop.sh build-win32           # Needs 32-bit Wine and Xvfb
+tools/check_desktop.sh build-win32           # Needs 32-bit Wine and Xvfb on Linux. GitHub runs it on Windows, too
 
 python3 tools/verify_reference.py            # These two need your own original installers
 python3 tools/check_export_parity.py

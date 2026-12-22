@@ -1,10 +1,10 @@
 # AIM 5.9.3861 desktop checklist
 
-[Windows regression results](SCREENSHOTS.md#windows-regression-results) cover the per-user artwork dialog and selected AIM 5.9.3861 controls on an isolated Windows 11 desktop. The screenshots use Wine 10. Native rendering and high DPI still require comparison.
+[Windows regression results](SCREENSHOTS.md#windows-regression-results) cover the artwork dialog, the offline preview and two people on a server, on Windows 11 and Windows Server 2025. The screenshots use Wine 9 and 10. High DPI and the comparison with a running original are still open.
 
 Use the English release as the baseline. The [screen gallery and test steps](SCREENSHOTS.md) include the reference images, file fingerprint, artwork rules and build commands. The table distinguishes the exercised portion of each screen from outstanding work. A passing row describes one workflow. Exact visual and service parity remain open.
 
-**Live** in the table means tested between two desktops on a private open-oscar-server, under Wine 9 at 96 DPI. [Details](#live-session-evidence). The live windows have not been tried on native Windows yet.
+**Live** in the table means tested between two desktops on a private open-oscar-server, under Wine 9 and on Windows, at 96 DPI. [Details](#live-session-evidence).
 
 | Screen | Evidence and exercised behavior | Remaining differences or checks |
 | --- | --- | --- |
@@ -46,9 +46,9 @@ Read-only inspection of the English AIMRES.DLL gave the window layouts. [The reb
 | Strings 526, 628, 629, 630 | Results of a warning |
 | String 224 | Ten minutes as the usual idle limit |
 
-[The live desktop check](../tools/live_desktop.cpp) signs two copies of `aim.exe` on to a private [open-oscar-server](https://github.com/mk6i/open-oscar-server) and compares what both people see. It passed 20 times in a row on 21 December 2026 under Wine 9.0 on Ubuntu 24.04, with a 1280 × 900 Xvfb screen at 96 DPI. A separate session used real key presses for signing on, Alt+S, Alt+B, Tab, Enter, Shift+Enter, Ctrl+B, Ctrl+U, é and ж. The [captures](SCREENSHOTS.md#sign-on-to-a-server) use built-in artwork on a 752 × 676 screen.
+[The live desktop check](../tools/live_desktop.cpp) signs two copies of `aim.exe` on to a private [open-oscar-server](https://github.com/mk6i/open-oscar-server) and compares what both people see. It passed 20 times in a row on 21 December 2026 under Wine 9.0 on Ubuntu 24.04, with a 1280 × 900 Xvfb screen at 96 DPI, and the next day [on Windows](SCREENSHOTS.md#two-people-on-a-server). A separate session used real key presses for signing on, Alt+S, Alt+B, Tab, Enter, Shift+Enter, Ctrl+B, Ctrl+U, é and ж. The [captures](SCREENSHOTS.md#sign-on-to-a-server) use built-in artwork on a 752 × 676 screen.
 
-**Still open:** native Windows, high DPI, screen readers, long Buddy Lists, a slow or unreliable network, and other servers. Every list change redraws the whole tree.
+**Still open:** high DPI, screen readers, long Buddy Lists, a slow or unreliable network, and other servers. Every list change redraws the whole tree.
 
 ## Preferences evidence
 

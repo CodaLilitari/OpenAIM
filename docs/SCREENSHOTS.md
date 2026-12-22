@@ -177,7 +177,7 @@ cmake --build build-win32 --target desktop_tests
 tools/check_desktop.sh build-win32
 ```
 
-The script makes a private Wine profile and a private screen, then runs four programs beside `aim.exe`:
+On Linux the script makes a private Wine profile and a private screen. In Git Bash on Windows it opens many windows and changes OpenAIM's settings, so it starts only with `CI=true`. Use a virtual machine for that. GitHub runs it both ways on every change. These programs run beside `aim.exe`:
 
 | Program | Checks |
 | --- | --- |
@@ -185,6 +185,7 @@ The script makes a private Wine profile and a private screen, then runs four pro
 | `test_art_setup` | The artwork dialog |
 | `desktop_smoke` | The offline preview |
 | `live_desktop` | Two people on a private open-oscar-server, built and started by [`with_aim_server.sh`](../tools/with_aim_server.sh) |
+| `test_oscar`, `test_live_server` | The protocol library as a Windows program, offline and on that server |
 
 Wine 9 needs two precautions that the script takes. It fails to start when the environment holds very long variables. Without a window manager it waits two seconds at every dialog unless `Managed` is `N` in its X11 settings.
 
@@ -193,6 +194,23 @@ Wine 9 needs two precautions that the script takes. It fails to start when the e
 Build the optional Win32 target `test_art_setup` and run `test_art_setup.exe` on an isolated desktop. It uses a temporary test preference and a simulated source to exercise the real dialog, including deferred setup, one-session use, mismatch handling, saved choices, default focus, cancellation, missing files and reset. It does not open the system picker or verify original image decoding.
 
 ## Windows regression results
+
+### Two people on a server
+
+Checked on 22 December 2026 with built-in artwork.
+
+| | Windows 11 Pro, build 26300 | Windows Server 2025 at GitHub |
+| --- | --- | --- |
+| Desktop | Hidden, 1280 × 720, 96 DPI | The visible one |
+| `test_oscar`, `test_rich_text`, `test_art_setup`, `desktop_smoke` | Passed | Passed |
+| `test_live_server`, three clients of the library | Passed | Passed |
+| `live_desktop`, the whole session of [these checks](GUI_PARITY.md#live-session-evidence) | Passed three times | Passed, now with every change |
+
+Pictures of the session on Windows 11 showed three drawing mistakes, now corrected. The end of a group's bold name was cut off in the Buddy List. The lettering of the banner and the key beside **ScreenName** did not fit the fonts of Windows. On the same desktop a second client changed the name that the first one offered for its next sign-on. That is corrected, too.
+
+**Still open:** a visible screen with high DPI, a person with mouse and keyboard, and a running original beside it. `aim.exe` does not announce support for high DPI, so Windows draws it at 96 DPI and enlarges the picture.
+
+### Earlier tests without a server
 
 The MinGW-w64 x86 tests passed on isolated desktops in Windows 11 Pro build 26300 and Wine 10. Windows reported 96 logical DPI. Run the optional `test_art_setup` target's executable there to check the per-user dialog with simulated files. On Windows the original test binary returned error 740 before launch. Its new MinGW manifest requests the caller's existing privileges (`asInvoker`), and the test passed without elevation.
 
@@ -204,4 +222,4 @@ Compile `tools/desktop_smoke.cpp` as shown above, place `smoke.exe` beside the r
 
 The expanded x86 smoke test also passed on Windows 11 with built-in art. It opened Preferences with F3, checked five privacy rules, applied Block and Unblock across windows, replaced the roster, checked cancellation, font sizing, timestamps and participant ordering, then verified that Sign Off reset the settings.
 
-These checks drive controls with window messages. The gallery still shows Wine. A native visual comparison, physical keyboard and mouse tests, the system file picker and high DPI remain open.
+These checks drive controls with window messages. The gallery still shows Wine.

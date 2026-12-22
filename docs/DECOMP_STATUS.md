@@ -33,7 +33,7 @@ A matching export table is easy to mistake for a finished library. It only prove
 | `AIMToday.dll` | 44,117 | 6/6 | Export table only | On purpose. The original opened an advertising page. |
 | `Admin.ocm`, `oscmain.ocm`, `stats.ocm` | 14,256 | 6/6 | Export table only | Open and close, nothing else. `stats.ocm` reported usage to AOL and should stay empty. |
 
-`tools/check_export_parity.py` compares all 69 exports with the original files. It last passed on 21 December 2026.
+`tools/check_export_parity.py` compares all 69 exports with the original files. It last passed on 22 December 2026.
 
 ## Not started
 
