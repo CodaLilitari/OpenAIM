@@ -33,6 +33,10 @@ using namespace openaim::oscar;
         }                                                                                  \
     } while (0)
 
+#ifndef MSG_NOSIGNAL
+#define MSG_NOSIGNAL 0 // macOS
+#endif
+
 namespace {
 
 int bind_loopback(uint16_t &portOut) {
@@ -259,6 +263,8 @@ void test_html() {
     std::string deep;
     for (int i = 0; i < 5000; ++i) deep += "<B><FONT SIZE=1>";
     CHECK(aim_html_to_text(deep + "x") == "x");
+    CHECK(fill_marks("Hi %n, 100% off %", "A<b>") == "Hi A&lt;b&gt;, 100% off %");
+    CHECK(fill_marks("%d %t", "x").find('%') == std::string::npos);
     std::puts("[PASS] AIM HTML");
 }
 

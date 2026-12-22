@@ -55,7 +55,8 @@ bool Import(Settings &state, const std::string &data, bool buddies, bool replace
         contacts.erase(
             std::remove_if(contacts.begin(), contacts.end(), [](auto &c) { return c.mobile.empty(); }),
             contacts.end());
-        groups.resize(3); // The three standard groups remain available in List Setup.
+        // The three standard groups remain available in List Setup. A list from a server may be shorter.
+        groups.resize(std::min<size_t>(3, groups.size()));
         for (const auto &c : contacts)
             if (std::find(groups.begin(), groups.end(), c.group) == groups.end()) groups.push_back(c.group);
     }

@@ -342,6 +342,7 @@ bool OscarSession::login_bucp(const HostPort &authServer,
 
     // 1. Server sends FLAP Ch1 version hello (00 00 00 01); client replies with FLAP Ch1 hello
     if (!expect_hello(errorOut)) return false;
+    if (answered_) answered_();
     ByteWriter hello;
     hello.u32(0x00000001u);
     if (!send_flap(kFlapSignon, hello.data())) return fail(errorOut, "The connection was lost.");
@@ -383,6 +384,7 @@ bool OscarSession::login_roast(const HostPort &authServer,
                                BosLoginResult &bosOut,
                                std::string &errorOut) {
     if (!open_socket(authServer, errorOut) || !expect_hello(errorOut)) return false;
+    if (answered_) answered_();
     auto signon = build_roast_signon_flap(nextSeq_, screenNameOrUin, password);
     if (!send_flap(kFlapSignon, signon.payload)) return fail(errorOut, "The connection was lost.");
     FlapFrame reply{};

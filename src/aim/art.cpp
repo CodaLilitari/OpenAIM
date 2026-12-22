@@ -25,11 +25,11 @@ struct PenAndBrush {
 };
 
 void Text(HDC dc, RECT r, const char *s, COLORREF color, int size, bool bold = false, bool italic = false,
-          bool underline = false) {
+          bool underline = false, UINT align = DT_CENTER) {
     HFONT f = Font(size, bold, italic, underline);
     auto old = SelectObject(dc, f);
     SetTextColor(dc, color);
-    DrawTextA(dc, s, -1, &r, DT_SINGLELINE | DT_CENTER | DT_VCENTER);
+    DrawTextA(dc, s, -1, &r, DT_SINGLELINE | align | DT_VCENTER);
     SelectObject(dc, old);
     DeleteObject(f);
 }
@@ -237,9 +237,12 @@ void Banner(HDC dc, RECT r, bool small) {
         Text(dc, {r.left + 55, r.top + 31, r.right, r.bottom - 7}, "Messenger", RGB(255, 255, 255), 13,
              true, true);
     } else {
-        Comet(dc, r.left + (width - 119) / 2, r.top + 5, 119);
+        // User Info uses the same design as a narrow side panel.
+        const bool narrow = width < 160;
+        const int size = narrow ? width - 24 : 119;
+        Comet(dc, r.left + (width - size) / 2, r.top + (narrow ? 12 : 5), size);
         r.top = r.bottom - 38;
-        Text(dc, r, "OpenAIM Messenger", RGB(255, 255, 255), 17);
+        Text(dc, r, narrow ? "OpenAIM" : "OpenAIM Messenger", RGB(255, 255, 255), 17);
     }
 }
 
@@ -255,6 +258,21 @@ void SignOnLabels(HDC dc) {
     Oval(dc, RGB(193, 42, 29), 94, 181, 9, 9);
     Oval(dc, RGB(254, 255, 245), 96, 183, 5, 5);
     Text(dc, {12, 239, 81, 256}, "Password", ink, 13, true);
+    Text(dc, {0, 381, 222, 401}, "Version: 5.9.3861", ink, 11);
+}
+
+void SignOnProgress(HDC dc, int step) {
+    PenAndBrush state(dc);
+    Banner(dc, {9, 6, 213, 167}, false);
+    RECT edge{4, 174, 218, 176};
+    DrawEdge(dc, &edge, EDGE_ETCHED, BF_TOP);
+    const char *steps[] = {"1. Connecting...", "2. Verifying name and password...", "3. Starting services..."};
+    for (int i = 0; i < 3; ++i) {
+        const int y = 200 + i * 36;
+        if (i + 1 == step) Comet(dc, 10, y - 4, 24);
+        Text(dc, {40, y, 220, y + 18}, steps[i], i < step ? ink : GetSysColor(COLOR_GRAYTEXT), 11, i + 1 == step,
+             false, false, DT_LEFT);
+    }
     Text(dc, {0, 381, 222, 401}, "Version: 5.9.3861", ink, 11);
 }
 

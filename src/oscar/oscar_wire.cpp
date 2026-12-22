@@ -308,6 +308,8 @@ bool read_user_info(ByteReader &r, UserInfo &out) {
         if (t.tag == 0x0001) {
             // Newer servers widen the class to 32 bits. The bits used here stay in the low half.
             out.flags = t.value.size() >= 4 ? static_cast<uint16_t>(t.as_u32()) : t.as_u16();
+        } else if (t.tag == 0x0003) {
+            out.onlineSince = t.as_u32();
         } else if (t.tag == 0x0004) {
             out.idleMinutes = t.as_u16();
         }

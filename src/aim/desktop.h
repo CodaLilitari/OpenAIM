@@ -6,8 +6,8 @@
 
 #include "oscar_wire.h"
 
-// Only display data crosses this boundary. The preview cannot initiate a
-// connection, submit a password or change the loopback demo's settings.
+// Start-up choices and sample content for the desktop. The windows sign on themselves when a server
+// is set. A password never crosses this boundary.
 struct Desktop {
     std::string myScreenName = "Vespera";
     std::string idleStatus = "idlemon.dll unavailable";

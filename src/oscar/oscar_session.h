@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -40,6 +41,8 @@ public:
     void set_timeout(int milliseconds) { timeoutMs_ = milliseconds; }
     // Checked several times a second during every wait, so another thread can abandon a sign-on.
     void set_cancel(const std::atomic<bool> *flag) { cancel_ = flag; }
+    // Called when the sign-on server has answered, just before the password check starts.
+    void set_answered(std::function<void()> hook) { answered_ = std::move(hook); }
 
     // 1. BUCP MD5 Auth (SNAC 0x0017/0x0006 -> 0x0007 -> 0x0002 -> 0x0003) -> BOS Redirect
     bool login_bucp(const HostPort &authServer,
@@ -108,6 +111,7 @@ private:
     bool connected_ = false;
     int timeoutMs_ = 20000;
     const std::atomic<bool> *cancel_ = nullptr;
+    std::function<void()> answered_;
     uint16_t signoffCode_ = 0;
     uint16_t nextSeq_ = 1;
     uint32_t nextReqId_ = 1;

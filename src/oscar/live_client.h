@@ -33,23 +33,27 @@ struct LiveRoster {
     std::vector<LiveBuddy> buddies;
     PrivacyMode privacy = PrivacyMode::PermitAll;
     std::vector<std::string> permitted, denied;
+    // How many set_privacy() calls this copy includes. A window that has made more can tell that the
+    // privacy fields are older than what it shows.
+    unsigned privacyEdits = 0;
 };
 
 struct LiveEvent {
     enum class Kind {
-        Progress,      // text
+        Progress,      // text, level: 1 connecting, 2 checking the password, 3 starting services
         SignedOn,      // name as the server spells it, roster
         SignOnFailed,  // text
         Disconnected,  // text. Not sent after stop().
         RosterChanged, // roster
-        Message,       // name, text, automatic
+        Message,       // name, text, automatic, person
         AutoReply,     // name, text. This client answered while you were away.
         SendFailed,    // name, text
         Typing,        // name, level: 0 stopped, 1 paused, 2 typing
         Warned,        // name, level in percent
         WarnFailed,    // name, text
         WarnedYou,     // name (empty when anonymous), level in percent
-        Details,       // name, text is the profile, away is the away message
+        Details,       // name, text is the profile, away is the away message, person
+        DetailsFailed, // name, text
         ListFailed,    // text. A RosterChanged event with the server's copy follows.
         RoomJoined,    // name
         RoomFailed,    // name, text
@@ -63,7 +67,15 @@ struct LiveEvent {
     int level = 0;
     LiveRoster roster{};
     std::vector<std::string> people{};
+    UserInfo person{};
 };
+
+// Fills in the marks people put in away messages and profiles: %n for the reader's screen name, %d for
+// the date and %t for the time. The writer's client does this for replies, the reader's for profiles.
+std::string fill_marks(const std::string &html, const std::string &reader);
+
+// Whether a message or room line is short enough for the server, counting its formatting.
+bool fits_in_message(const std::string &html);
 
 class LiveClient {
 public:
@@ -106,7 +118,7 @@ public:
                      const std::vector<std::string> &denied);
 
     // One room at a time. Joining makes the room when nobody is in it yet.
-    void join_room(const std::string &name);
+    void join_room(const std::string &name, uint16_t exchange = 4);
     void send_room(const std::string &html);
     void leave_room();
 
@@ -154,6 +166,7 @@ private:
     std::map<uint32_t, Asked> asked_;
     std::set<std::string> answered_;
     std::string away_;
+    unsigned privacyEdits_ = 0;
 };
 
 } // namespace openaim::oscar

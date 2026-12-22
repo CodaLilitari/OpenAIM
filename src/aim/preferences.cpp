@@ -1,5 +1,6 @@
 #define NOMINMAX
 #include "preferences.h"
+#include "connection.h"
 #include <commctrl.h>
 #include <algorithm>
 #include <cstdlib>
@@ -30,9 +31,10 @@ bool Preferences::permits(const std::string &key, bool buddy) const {
 }
 
 bool Preferences::operator==(const Preferences &other) const {
-    return std::tie(rule, allowed, blocked, multiline, tab, timestamps, alphabetic, face, points) ==
-           std::tie(other.rule, other.allowed, other.blocked, other.multiline, other.tab,
-                    other.timestamps, other.alphabetic, other.face, other.points);
+    return std::tie(rule, allowed, blocked, multiline, tab, timestamps, alphabetic, showIdle, showTyping, face,
+                    points) == std::tie(other.rule, other.allowed, other.blocked, other.multiline, other.tab,
+                                        other.timestamps, other.alphabetic, other.showIdle, other.showTyping,
+                                        other.face, other.points);
 }
 
 HFONT RosterFont(HWND hwnd, const Preferences &prefs, bool bold, bool italic) {
@@ -48,11 +50,13 @@ constexpr struct Category {
     Page page;
     const char *label;
 } pages[] = {
-    {Page::Buddies, "Buddy List"}, {Page::Messages, "IM/Chat/Mobile"}, {Page::Privacy, "Privacy"}};
+    {Page::Buddies, "Buddy List"}, {Page::Messages, "IM/Chat/Mobile"}, {Page::Privacy, "Privacy"},
+    {Page::SignOn, "Sign On/Off"}};
 
 struct Editor {
     Page page;
     const std::string &me;
+    const bool online;
     const Preferences &live;
     void (*apply)(const Preferences &);
     Preferences draft;
@@ -192,6 +196,13 @@ void InitFonts(HWND h, Editor &editor) {
     Preview(h, editor);
 }
 
+void DescribeServer(HWND h) {
+    const auto &connection = CurrentConnection();
+    SetDlgItemTextA(h, 1637, connection.live()
+                                 ? ("Server: " + connection.text() + "\nChanges apply at the next sign-on.").c_str()
+                                 : "No server is set. Sign On opens the offline preview.");
+}
+
 INT_PTR CALLBACK Pane(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_INITDIALOG) {
         SetWindowLongPtrA(h, DWLP_USER, lp);
@@ -204,6 +215,12 @@ INT_PTR CALLBACK Pane(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             FillNames(GetDlgItem(h, 245), p.allowed);
             FillNames(GetDlgItem(h, 247), p.blocked);
             UpdateLists(h, p.rule);
+            for (int id : {252, 1636}) {
+                EnableWindow(GetDlgItem(h, id), editor.online);
+                CheckDlgButton(h, id, editor.online && (id == 252 ? p.showIdle : p.showTyping));
+            }
+        } else if (editor.page == Page::SignOn) {
+            DescribeServer(h);
         } else if (editor.page == Page::Messages) {
             CheckDlgButton(h, 353, p.multiline);
             CheckDlgButton(h, 354, p.tab);
@@ -237,6 +254,10 @@ INT_PTR CALLBACK Pane(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         UpdateLists(h, p.rule);
     } else if (id >= 248 && id <= 251 && HIWORD(wp) == BN_CLICKED) {
         EditNames(h, *editor, id);
+    } else if ((id == 252 || id == 1636) && HIWORD(wp) == BN_CLICKED) {
+        (id == 252 ? p.showIdle : p.showTyping) = IsDlgButtonChecked(h, id) == BST_CHECKED;
+    } else if (id == 1123 && HIWORD(wp) == BN_CLICKED) {
+        if (EditConnection(GetParent(h))) DescribeServer(h);
     } else if (id == 245 || id == 247) {
         UpdateLists(h, p.rule);
     } else if ((id == 232 || id == 233) && HIWORD(wp) == CBN_SELCHANGE) {
@@ -305,7 +326,7 @@ INT_PTR CALLBACK Shell(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_INITDIALOG) {
         SetWindowLongPtrA(h, DWLP_USER, lp);
         auto &editor = *reinterpret_cast<Editor *>(lp);
-        SetWindowTextA(h, (editor.me + "'s OpenAIM Preferences").c_str());
+        if (!editor.me.empty()) SetWindowTextA(h, (editor.me + "'s OpenAIM Preferences").c_str());
         int index = 0;
         for (auto &page : pages) {
             auto row =
@@ -339,9 +360,9 @@ INT_PTR CALLBACK Shell(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
 }
 } // namespace
 
-void EditOptions(HWND owner, Page start, const std::string &me, const Preferences &live,
+void EditOptions(HWND owner, Page start, const std::string &me, bool online, const Preferences &live,
                  void (*apply)(const Preferences &)) {
-    Editor editor{start, me, live, apply, live};
+    Editor editor{start, me, online, live, apply, live};
     auto result = DialogBoxParamA(GetModuleHandleA(nullptr), MAKEINTRESOURCEA(291), owner, Shell,
                                   reinterpret_cast<LPARAM>(&editor));
     if (editor.preview) DeleteObject(editor.preview);

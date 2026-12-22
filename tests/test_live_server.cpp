@@ -1,11 +1,13 @@
-// Drives three OpenAIM sessions through a running AIM server. tools/check_live_server.sh starts a
-// private open-oscar-server, creates the accounts and runs this. Never point it at a public server.
+// Drives three OpenAIM sessions through a private AIM server. Run it with tools/check_live_server.sh,
+// which starts the server and creates the accounts. Never point it at a public server.
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <deque>
 #include <functional>
 #include <mutex>
+#include <sstream>
 #include <string>
 
 #include "aim_html.h"
@@ -95,15 +97,22 @@ bool online(const LiveRoster &roster, const std::string &name) {
 }
 } // namespace
 
-int main(int argc, char **argv) {
+int main() {
     HostPort server{};
-    if (argc != 6 || !parse_host_port(argv[1], server)) {
-        std::puts("Usage: test_live_server <host:port> <name1> <name2> <name3> <password>");
+    auto setting = [](const char *name) {
+        const char *value = std::getenv(name);
+        return std::string(value ? value : "");
+    };
+    const auto password = setting("AIM_PASSWORD");
+    std::istringstream list(setting("AIM_NAMES"));
+    std::string names[3];
+    for (auto &name : names) std::getline(list, name, ',');
+    if (!parse_host_port(setting("AIM_SERVER"), server) || password.empty() || names[2].empty()) {
+        std::puts("Run this through tools/check_live_server.sh.");
         return 2;
     }
     std::setvbuf(stdout, nullptr, _IOLBF, 0);
-    const std::string password = argv[5];
-    Person ann(argv[2]), ben(argv[3]), cat(argv[4]);
+    Person ann(names[0]), ben(names[1]), cat(names[2]);
     LiveEvent event;
 
     // A refused password explains itself and leaves nothing running.
@@ -114,6 +123,7 @@ int main(int argc, char **argv) {
     CHECK(nobody.take(Kind::SignOnFailed, event) && event.text.find("not registered") != std::string::npos);
 
     ann.sign_on(server, password);
+    for (int step : {1, 2, 3}) CHECK(ann.take(Kind::Progress, event) && event.level == step);
     CHECK(ann.take(Kind::SignedOn, event) && event.name == ann.name && event.roster.buddies.empty());
     std::puts("sign-on and its two refusals");
 
@@ -163,8 +173,12 @@ int main(int argc, char **argv) {
     ben.client.set_away("");
     CHECK(ann.until([&](auto &r) { auto b = buddy(r, ben.name); return b && b->online && !b->info.away(); }));
     ann.client.request_details("Never Here");
-    CHECK(ann.take(Kind::Details, event) && event.text.find("not signed on") != std::string::npos);
-    std::puts("away message, profile and single automatic reply");
+    CHECK(ann.take(Kind::DetailsFailed, event) && event.text.find("not signed on") != std::string::npos);
+    ben.client.set_idle(25 * 60);
+    CHECK(ann.until([&](auto &r) { auto b = buddy(r, ben.name); return b && b->info.idleMinutes >= 25; }));
+    ben.client.set_idle(0);
+    CHECK(ann.until([&](auto &r) { auto b = buddy(r, ben.name); return b && b->online && !b->info.idleMinutes; }));
+    std::puts("away message, profile, single automatic reply and idle time");
 
     ann.client.warn(ben.name, false);
     CHECK(ann.take(Kind::Warned, event) && event.name == ben.name && event.level == 10);
@@ -204,6 +218,7 @@ int main(int argc, char **argv) {
     ann.client.set_privacy(PrivacyMode::DenyListed, {}, {ben.name});
     CHECK(ben.until([&](auto &r) { return buddy(r, ann.name) && !online(r, ann.name); }));
     CHECK(ann.until([&](auto &r) { return r.privacy == PrivacyMode::DenyListed && r.denied.size() == 1; }));
+    CHECK(ann.until([&](auto &r) { return !online(r, ben.name) && buddy(r, ben.name)->name == ben.name; }));
     ben.client.send_im(ann.name, "can you see this?");
     CHECK(ben.take(Kind::SendFailed));
     ann.client.set_privacy(PrivacyMode::PermitAll, {}, {});

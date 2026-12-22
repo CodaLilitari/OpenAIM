@@ -59,7 +59,8 @@ if(WIN32)
 
     # Interactive classic AIM 5.9.3861 Win32 client (aim.exe)
     add_executable(aim WIN32 src/aim/aim.cpp src/aim/desktop.cpp src/aim/art.cpp src/aim/local_art.cpp
-        src/aim/buddy_files.cpp src/aim/preferences.cpp src/aim/roster.rc src/aim/preferences.rc)
+        src/aim/buddy_files.cpp src/aim/preferences.cpp src/aim/connection.cpp src/aim/rich_text.cpp
+        src/aim/session_dialogs.cpp src/aim/roster.rc src/aim/preferences.rc src/aim/session.rc)
     target_link_libraries(aim PRIVATE openaim_oscar ws2_32 comctl32 user32 gdi32 shell32 ole32 windowscodecs uuid crypt32 comdlg32 advapi32)
     target_link_options(aim PRIVATE ${AIM_WIN32_FLAGS})
 else()
@@ -72,13 +73,21 @@ else()
     target_link_libraries(test_oscar PRIVATE openaim_oscar Threads::Threads)
     add_test(NAME test_oscar COMMAND test_oscar)
 
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_FOUND)
+        add_test(NAME test_extract_installer
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_extract_installer.py)
+    endif()
+
     # Needs a running server. See tools/check_live_server.sh.
     add_executable(test_live_server tests/test_live_server.cpp)
     target_link_libraries(test_live_server PRIVATE openaim_oscar Threads::Threads)
 
     option(OPENAIM_FUZZ "Build the libFuzzer target (Clang only)" OFF)
     if(OPENAIM_FUZZ)
+        # The other programs link the same library, so they need the checkers too.
         target_compile_options(openaim_oscar PRIVATE -fsanitize=fuzzer-no-link,address,undefined)
+        target_link_options(openaim_oscar PUBLIC -fsanitize=fuzzer-no-link,address,undefined)
         add_executable(fuzz_oscar tests/fuzz_oscar.cpp)
         target_link_libraries(fuzz_oscar PRIVATE openaim_oscar)
         target_compile_options(fuzz_oscar PRIVATE -fsanitize=fuzzer,address,undefined)
@@ -97,4 +106,22 @@ if(WIN32)
         target_include_directories(test_art_setup PRIVATE tests)
         target_link_options(test_art_setup PRIVATE -static)
     endif()
+
+    # Message formatting between the Rich Edit controls and AIM HTML. Needs no server or visible window.
+    add_executable(test_rich_text EXCLUDE_FROM_ALL tests/test_rich_text.cpp src/aim/rich_text.cpp)
+    target_link_libraries(test_rich_text PRIVATE openaim_oscar user32)
+    if(MINGW)
+        target_link_options(test_rich_text PRIVATE -static)
+    endif()
+
+    # The two desktop checks. Put them beside aim.exe and run them on a test desktop.
+    add_executable(desktop_smoke EXCLUDE_FROM_ALL tools/desktop_smoke.cpp)
+    target_link_libraries(desktop_smoke PRIVATE user32)
+    add_executable(live_desktop EXCLUDE_FROM_ALL tools/live_desktop.cpp)
+    target_link_libraries(live_desktop PRIVATE user32 advapi32 ws2_32)
+    if(MINGW)
+        target_link_options(desktop_smoke PRIVATE -static)
+        target_link_options(live_desktop PRIVATE -static)
+    endif()
+    add_custom_target(desktop_tests DEPENDS aim test_rich_text test_art_setup desktop_smoke live_desktop)
 endif()

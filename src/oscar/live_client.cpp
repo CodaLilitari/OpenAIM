@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <ctime>
 
 namespace openaim::oscar {
 
@@ -59,6 +60,32 @@ std::string signoff_text(const OscarSession &session) {
 }
 } // namespace
 
+std::string fill_marks(const std::string &html, const std::string &reader) {
+    if (html.find('%') == std::string::npos) return html;
+    std::time_t now = std::time(nullptr);
+    char date[32]{}, time[32]{};
+    if (auto *local = std::localtime(&now)) {
+        std::strftime(date, sizeof(date), "%m/%d/%Y", local);
+        std::strftime(time, sizeof(time), "%I:%M:%S %p", local);
+    }
+    const std::string clock = time[0] == '0' ? time + 1 : time;
+    std::string name; // A name goes into HTML, so escape it.
+    for (char c : reader) name += c == '<' ? "&lt;" : c == '>' ? "&gt;" : c == '&' ? "&amp;" : std::string(1, c);
+    std::string out;
+    for (size_t i = 0; i < html.size(); ++i) {
+        const char mark = html[i] == '%' && i + 1 < html.size() ? html[i + 1] : '\0';
+        if (mark != 'n' && mark != 'd' && mark != 't') {
+            out += html[i];
+            continue;
+        }
+        out += mark == 'n' ? name : mark == 'd' ? date : clock;
+        ++i;
+    }
+    return out;
+}
+
+bool fits_in_message(const std::string &html) { return encode_text(html).bytes.size() <= kMostText; }
+
 // --- Calls from the owner's thread ---
 
 void LiveClient::start(Options options, Sink sink) {
@@ -85,7 +112,7 @@ void LiveClient::post(std::function<void()> work) {
 
 void LiveClient::send_im(const std::string &name, const std::string &html) {
     post([=] {
-        if (encode_text(html).bytes.size() > kMostText) {
+        if (!fits_in_message(html)) {
             emit({Kind::SendFailed, name, snac_error_text(0x000B)});
             return;
         }
@@ -132,12 +159,12 @@ void LiveClient::request_details(const std::string &name) {
         w.u16(0x0003); // Profile and away message
         w.len8_str(name);
         auto id = bos_.next_request();
-        ask(id, Kind::Details, name);
+        ask(id, Kind::DetailsFailed, name);
         bos_.send_snac({fam::kLocate, sub::kLocUserInfoQuery, 0, id, w.take()});
     });
 }
 
-void LiveClient::join_room(const std::string &name) {
+void LiveClient::join_room(const std::string &name, uint16_t exchange) {
     post([=] {
         room_.disconnect();
         roomPeople_.clear();
@@ -148,7 +175,7 @@ void LiveClient::join_room(const std::string &name) {
         SnacPacket reply{};
         ChatRoom where{};
         bool ok = navigation.connect_service(bos_, fam::kChatNav, nullptr, problem) &&
-                  navigation.request(build_chat_create_room(navigation.next_request(), 4, name),
+                  navigation.request(build_chat_create_room(navigation.next_request(), exchange, name),
                                      fam::kChatNav, sub::kNavInfo, reply, problem);
         navigation.disconnect();
         if (ok && !parse_chat_room_reply(reply, where)) {
@@ -328,6 +355,7 @@ void LiveClient::remove_group(const std::string &group) {
 void LiveClient::set_privacy(PrivacyMode mode, const std::vector<std::string> &permitted,
                              const std::vector<std::string> &denied) {
     post([=] {
+        ++privacyEdits_;
         std::vector<FeedbagItem> inserted, updated, removed;
         uint16_t next = 1;
         auto fresh_id = [&] {
@@ -358,6 +386,8 @@ void LiveClient::set_privacy(PrivacyMode mode, const std::vector<std::string> &p
         }
         if (!inserted.empty() || !updated.empty() || !removed.empty())
             edit(std::move(inserted), std::move(updated), std::move(removed));
+        else
+            emit_roster(Kind::RosterChanged);
     });
 }
 
@@ -375,6 +405,7 @@ void LiveClient::ask(uint32_t request, Kind failure, const std::string &name) {
 
 LiveRoster LiveClient::snapshot() const {
     LiveRoster out;
+    out.privacyEdits = privacyEdits_;
     std::vector<const FeedbagItem *> groups;
     std::vector<uint16_t> top;
     for (const auto &item : items_) {
@@ -434,6 +465,7 @@ void LiveClient::run() {
     asked_.clear();
     answered_.clear();
     away_.clear();
+    privacyEdits_ = 0;
     if (sign_on()) serve();
     // Say goodbye properly. The cancel flag is set by now, so lift it for the last frames, but do
     // not let a dead connection hold up the caller.
@@ -449,14 +481,21 @@ void LiveClient::run() {
 bool LiveClient::sign_on() {
     BosLoginResult where{};
     std::string problem;
-    emit({Kind::Progress, {}, "Connecting to " + options_.server.host + "..."});
+    auto progress = [this](int step, const std::string &text) {
+        LiveEvent event{Kind::Progress, options_.screenName, text};
+        event.level = step;
+        emit(std::move(event));
+    };
+    progress(1, "Connecting to " + options_.server.host + "...");
+    bos_.set_answered([&] { progress(2, "Checking your name and password..."); });
     bool ok = options_.roast ? bos_.login_roast(options_.server, options_.screenName, options_.password, where, problem)
                              : bos_.login_bucp(options_.server, options_.screenName, options_.password, where, problem);
+    bos_.set_answered(nullptr);
     // The password has done its work. Do not keep it for the rest of the session.
     std::fill(options_.password.begin(), options_.password.end(), '\0');
     options_.password.clear();
     if (ok) {
-        emit({Kind::Progress, {}, "Starting services..."});
+        progress(3, "Starting services...");
         ok = bos_.connect_bos(where, items_, problem);
     }
     if (!ok) {
@@ -507,13 +546,15 @@ void LiveClient::serve() {
 void LiveClient::on_message(const IcbmMessage &message) {
     LiveEvent event{Kind::Message, message.screenName, message.htmlText};
     event.automatic = message.isAutoResponse;
+    event.person = message.sender;
     emit(std::move(event));
     // Answer once per person for as long as the away message stays up. Never answer an automatic
     // message, or two away clients would talk to each other forever.
     if (away_.empty() || message.isAutoResponse || !answered_.insert(normalize_screen_name(message.screenName)).second)
         return;
-    bos_.send_snac(build_icbm_send_im(bos_.next_request(), bos_.next_cookie(), message.screenName, away_, true));
-    emit({Kind::AutoReply, message.screenName, away_});
+    const auto reply = fill_marks(away_, message.screenName);
+    bos_.send_snac(build_icbm_send_im(bos_.next_request(), bos_.next_cookie(), message.screenName, reply, true));
+    emit({Kind::AutoReply, message.screenName, reply});
 }
 
 void LiveClient::on_bos(const SnacPacket &snac) {
@@ -546,9 +587,12 @@ void LiveClient::on_bos(const SnacPacket &snac) {
             if (snac.subtype != sub::kBuddyArrived && snac.subtype != sub::kBuddyDeparted) return;
             for (auto &person : parse_user_list(snac.payload)) {
                 auto key = normalize_screen_name(person.screenName);
+                if (snac.subtype != sub::kBuddyArrived) {
+                    online_.erase(key); // Departures may name people in lower case
+                    continue;
+                }
                 spelling_[key] = person.screenName;
-                if (snac.subtype == sub::kBuddyArrived) online_[key] = person;
-                else online_.erase(key);
+                online_[key] = person;
             }
             emit_roster(Kind::RosterChanged);
             return;
@@ -587,6 +631,7 @@ void LiveClient::on_bos(const SnacPacket &snac) {
                 };
                 LiveEvent event{Kind::Details, who.screenName, text(0x0001, 0x0002), text(0x0003, 0x0004)};
                 event.level = who.warningPercent();
+                event.person = who;
                 emit(std::move(event));
             }
             return;

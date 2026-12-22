@@ -118,6 +118,7 @@ struct UserInfo {
     uint16_t warning = 0; // Tenths of a percent
     uint16_t flags = 0;
     uint16_t idleMinutes = 0;
+    uint32_t onlineSince = 0; // Seconds since 1970 by the server's clock, or 0 when not given
 
     bool away() const { return (flags & kUserAway) != 0; }
     int warningPercent() const { return (warning + 5) / 10; }
