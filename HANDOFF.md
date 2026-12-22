@@ -1,10 +1,10 @@
 # Handoff
 
-Last updated 22 December 2026 by Red (Claude). Branch `red/live-sign-on`, not merged yet.
+Last updated 22 December 2026 by Red (Claude). Merged into `main` the same day, from `red/live-sign-on`.
 
 ## Where it stands
 
-- **OpenAIM signs on to a real AIM server.** Before this branch it could not, although the README said so. The client expected replies in a fixed order, and a real server sends other packets in between. The old tests used only our own stand-in server, which answered in that order.
+- **OpenAIM signs on to a real AIM server.** Before 22 December it could not, although the README said so. The client expected replies in a fixed order, and a real server sends other packets in between. The old tests used only our own stand-in server, which answered in that order.
 - **The desktop is live.** With a server set, Sign On, the Buddy List, messages, away, User Info, warnings, privacy and chat rooms work between two people. Without one, the offline preview works as before.
 - **The rebuilt libraries are mostly placeholders.** Only `idlemon.dll` does the original's work. The status table now says so. Their export tables match, 69 of 69.
 - **The original installers can be unpacked** with `tools/extract_installer.py`. All three were checked against the recorded fingerprints.
