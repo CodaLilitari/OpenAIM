@@ -8,6 +8,7 @@ namespace {
 constexpr wchar_t kKey[] = L"Software\\CodaLilitari\\ClassicClients\\OpenAIM-5.9.3861";
 constexpr wchar_t kServer[] = L"Server", kName[] = L"ScreenName";
 std::optional<Connection> current;
+std::string own; // Who signed on in this window. Another client may save another name meanwhile.
 
 // Both values are plain ASCII. Anything else did not come from OpenAIM.
 std::string ReadValue(const wchar_t *name) {
@@ -122,11 +123,14 @@ const Connection &CurrentConnection() {
 void UseConnection(const Connection &connection) { current = connection; }
 
 std::string RememberedName() {
-    auto name = ReadValue(kName);
+    auto name = own.empty() ? ReadValue(kName) : own;
     return name.size() <= 32 ? name : "";
 }
 
-void RememberName(const std::string &name) { WriteValue(kName, name); }
+void RememberName(const std::string &name) {
+    own = name;
+    WriteValue(kName, name);
+}
 
 bool EditConnection(HWND owner) {
     return DialogBoxParamA(GetModuleHandleA(nullptr), MAKEINTRESOURCEA(294), owner, Dialog, 0) == IDOK;

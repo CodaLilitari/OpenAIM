@@ -211,16 +211,17 @@ struct Settings {
         DWORD bytes = sizeof(value);
         return RegGetValueW(HKEY_CURRENT_USER, key, id(i), RRF_RT_REG_SZ, nullptr, value, &bytes) == ERROR_SUCCESS;
     }
+    static void write(int i, const wchar_t *value) {
+        RegSetKeyValueW(HKEY_CURRENT_USER, key, id(i), REG_SZ, value,
+                        static_cast<DWORD>((lstrlenW(value) + 1) * sizeof(wchar_t)));
+    }
     Settings() {
         for (int i : {0, 1}) had[i] = read(i, values[i]);
     }
     ~Settings() {
         for (int i : {0, 1}) {
-            if (had[i])
-                RegSetKeyValueW(HKEY_CURRENT_USER, key, id(i), REG_SZ, values[i],
-                                static_cast<DWORD>((lstrlenW(values[i]) + 1) * sizeof(wchar_t)));
-            else
-                RegDeleteKeyValueW(HKEY_CURRENT_USER, key, id(i));
+            if (had[i]) write(i, values[i]);
+            else RegDeleteKeyValueW(HKEY_CURRENT_USER, key, id(i));
         }
     }
 };
@@ -424,8 +425,11 @@ void TwoPeople() {
     CHECK(Await([&] { return Has(toAnn, History, "draft"); }));
     std::puts("signed on elsewhere, then back");
 
+    // Somebody else's client may have saved another name meanwhile.
+    Settings::write(1, Widen(benName).c_str());
     Choose(ann.list(), SignOff);
-    CHECK(ann.find("OpenAimSignOn") && !IsWindow(toBen) && !ann.now("OpenAimBuddyList"));
+    sign = ann.find("OpenAimSignOn");
+    CHECK(sign && Has(sign, ScreenName, annName) && !IsWindow(toBen) && !ann.now("OpenAimBuddyList"));
     CHECK(ben.shows("Buddies (0/1),"));
     SendMessageA(ben.list(), WM_CLOSE, 0, 0);
     CHECK(WaitForSingleObject(ben.process.hProcess, 5000) == WAIT_OBJECT_0);
