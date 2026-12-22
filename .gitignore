@@ -1,6 +1,6 @@
 # Strictly clean-room policy: NEVER commit original AOL binaries, installers, or assets
-reference/
-analysis/
+reference
+analysis
 build/
 build-*/
 *.exe

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Verify exact ordinal + name PE export-table parity for all rebuilt AIM 5.9.3861 DLLs & OCMs."""
+"""Verify exact ordinal + name PE export-table parity for all rebuilt AIM 5.9.3861 DLLs & OCMs.
+
+    python3 tools/check_export_parity.py [Windows build directory]
+
+Needs pefile and the original files in reference/extracted (see extract_installer.py).
+"""
 import os
 import sys
 import pefile
@@ -29,10 +34,16 @@ REF_MAP = {
 
 
 def main() -> int:
+    build = sys.argv[1] if len(sys.argv) > 1 else BUILD_DIR
+    # Windows ignores letter case in file names, and the installer does not use the same case throughout.
+    originals = {name.lower(): name for name in os.listdir(REF59)} if os.path.isdir(REF59) else {}
     total = 0
     for ours, retail in REF_MAP.items():
-        ref = pefile.PE(os.path.join(REF59, retail), fast_load=False)
-        our = pefile.PE(os.path.join(BUILD_DIR, ours), fast_load=False)
+        if retail.lower() not in originals:
+            print(f"[MISSING] {retail}. Unpack AIM 5.9.3861 with tools/extract_installer.py first.")
+            return 1
+        ref = pefile.PE(os.path.join(REF59, originals[retail.lower()]), fast_load=False)
+        our = pefile.PE(os.path.join(build, ours), fast_load=False)
         ref_exp = sorted((s.ordinal, s.name.decode()) for s in ref.DIRECTORY_ENTRY_EXPORT.symbols)
         our_exp = sorted((s.ordinal, s.name.decode()) for s in our.DIRECTORY_ENTRY_EXPORT.symbols)
         if ref_exp != our_exp:
